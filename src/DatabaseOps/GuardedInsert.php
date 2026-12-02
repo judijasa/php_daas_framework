@@ -52,6 +52,7 @@ class GuardedInsert
      * @param list<string>          $keyColumns the unique-key columns to guard on, a subset of $columns
      * @param list<array<mixed>>    $rows       one list of values per row, for the non-computed columns only
      * @param array<string, string> $computed   column => raw SQL expression (e.g. NEXT VALUE FOR t_id_seq)
+     * @return int number of rows actually inserted (guard-filtered survivors).
      */
     public static function insert(
         PDO $conn,
@@ -61,7 +62,7 @@ class GuardedInsert
         array $rows,
         int $batch_size,
         array $computed = []
-    ): void {
+    ): int {
         self::assertShape($table, $columns, $keyColumns, $computed, $batch_size);
         self::assertUniqueKey($conn, $table, $keyColumns);
 
@@ -88,6 +89,7 @@ class GuardedInsert
 
         $noop = self::quoteIdentifier($table_name) . '.' . self::quoteIdentifier($keyColumns[0]);
 
+        $inserted = 0;
         foreach (array_chunk($rows, $batch_size) as $chunk) {
             foreach ($chunk as $row) {
                 if (!array_is_list($row) || count($row) !== count($value_columns)) {
@@ -117,6 +119,7 @@ class GuardedInsert
             if ($survivors === []) {
                 continue;
             }
+            $inserted += count($survivors);
 
             // 3. Insert the survivors with a plain multi-row VALUES list. A
             //    VALUES list has no derived table, so it does not hit MariaDB's
@@ -151,6 +154,8 @@ class GuardedInsert
                 );
             }
         }
+
+        return $inserted;
     }
 
     /**
