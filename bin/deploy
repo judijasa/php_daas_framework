@@ -66,6 +66,36 @@
 
 set -euo pipefail
 
+# Deploy log palette — decoration only, never the sole carrier of meaning:
+# every line keeps its textual prefix (ERROR:, WARNING:, deploy:, or the
+# wording of a success), so a plain log stays readable. Red = fatal/error,
+# yellow = warning, green = success, dim = routine progress. A leading
+# ERROR:/WARNING: label is set in bold and the message stays normal weight.
+# Color is emitted only when the line's destination is a TTY and NO_COLOR is
+# unset, so redirected or piped logs stay plain text.
+log_line() {  # log_line <sgr-code> <message>
+  local code="$1" message="$2" label="" re='^(ERROR|WARNING): (.*)$'
+  if [[ "$message" =~ $re ]]; then
+    label="${BASH_REMATCH[1]}:"
+    message="${BASH_REMATCH[2]}"
+  fi
+  if [ ! -t 1 ] || [ -n "${NO_COLOR:-}" ]; then
+    if [ -n "$label" ]; then
+      printf '%s %s\n' "$label" "$message"
+    else
+      printf '%s\n' "$message"
+    fi
+  elif [ -n "$label" ]; then
+    printf '\033[1;%sm%s\033[0m \033[%sm%s\033[0m\n' "$code" "$label" "$code" "$message"
+  else
+    printf '\033[%sm%s\033[0m\n' "$code" "$message"
+  fi
+}
+log_error() { log_line 31 "$*"; }
+log_warn()  { log_line 33 "$*"; }
+log_ok()    { log_line 32 "$*"; }
+log_info()  { log_line 2 "$*"; }
+
 # Fail-fast SSH defaults: a stalled SSH connection (unreachable host, flaky
 # link, or a git remote that stops answering mid-handshake) must error out
 # with ssh's own diagnostic instead of hanging the deploy indefinitely.
@@ -86,7 +116,7 @@ fi
 # .env (generated per environment), deploy.conf describes the deployment
 # target. It is required.
 if [[ ! -f "$PWD/etc/deploy.conf" ]]; then
-  echo "deploy: $PWD/etc/deploy.conf not found" >&2
+  log_error "deploy: $PWD/etc/deploy.conf not found" >&2
   echo "  Copy etc/deploy.conf.template to etc/deploy.conf and fill in the values — see doc/system/consumer-config.md." >&2
   exit 1
 fi
@@ -113,7 +143,7 @@ unset _v
 # also a cron scope (`host`-scoped jobs run on every host), passed as
 # HOST_TAGS to the server steps for scope filtering.
 if [[ ! -f "$PWD/etc/machines.ini" ]]; then
-  echo "deploy: $PWD/etc/machines.ini not found" >&2
+  log_error "deploy: $PWD/etc/machines.ini not found" >&2
   echo "  Copy etc/machines.ini.template to etc/machines.ini and fill in the roster." >&2
   exit 1
 fi
@@ -139,7 +169,7 @@ require_config() {
     fi
   done
   if [ -n "$missing" ]; then
-    echo "deploy: missing required config (REPO_PATH from .env; PROD_USER/DEPLOY_* from etc/deploy.conf):$missing" >&2
+    log_error "deploy: missing required config (REPO_PATH from .env; PROD_USER/DEPLOY_* from etc/deploy.conf):$missing" >&2
     exit 1
   fi
 }
@@ -149,18 +179,18 @@ require_config() {
 # repo state aborts once instead of warning once per host.
 preflight_checks() {
   if [[ ! -n $IN_NIX_SHELL ]]; then
-      echo "ERROR: This script must be run inside 'nix develop'"
+      log_error "ERROR: This script must be run inside 'nix develop'"
       exit 1
   fi
 
   if [[ "$PWD" != "$REPO_PATH" ]]
   then
-    echo "This command must be executed from the repository's root directory."
+    log_error "This command must be executed from the repository's root directory."
     exit 1
   fi
 
   if [ "$(git branch --show-current)" != "main" ]; then
-    echo "ERROR: not on main branch"
+    log_error "ERROR: not on main branch"
     exit 1
   fi
 
@@ -169,21 +199,21 @@ preflight_checks() {
   # a stalled SSH handshake or exiting silently under `set -e`.
   local _fetch_err
   if ! _fetch_err=$(GIT_SSH_COMMAND="ssh ${SSH_TIMEOUT_OPTS[*]}" git fetch origin main 2>&1); then
-    echo "ERROR: unable to fetch origin/main:" >&2
+    log_error "ERROR: unable to fetch origin/main:" >&2
     echo "$_fetch_err" >&2
     exit 1
   fi
   local LOCAL_REPO_STATE=$(git rev-parse main)
   local REMOTE_REPO_STATE=$(git rev-parse origin/main)
   if [ "$LOCAL_REPO_STATE" != "$REMOTE_REPO_STATE" ]; then
-    echo "ERROR: local main is not up to date with origin/main"
+    log_error "ERROR: local main is not up to date with origin/main"
     echo "Local:  $LOCAL_REPO_STATE"
     echo "Remote: $REMOTE_REPO_STATE"
     exit 1
   fi
 
   if ! git diff --quiet || ! git diff --cached --quiet; then
-    echo "ERROR: working tree is not clean"
+    log_error "ERROR: working tree is not clean"
     exit 1
   fi
 }
@@ -195,9 +225,9 @@ flight_checks() {
   local REMOTE_HOST="$1"
 
   if ping -c 1 -W 2 "${REMOTE_HOST}" &> /dev/null; then
-    echo "Host ${REMOTE_HOST} is online."
+    log_ok "Host ${REMOTE_HOST} is online."
   else
-    echo "Host ${REMOTE_HOST} is unreachable."
+    log_error "Host ${REMOTE_HOST} is unreachable."
     exit 1
   fi
 }
@@ -208,7 +238,7 @@ deploy_repo_remotely() {
   local REMOTE_TARGET_DIR="$3"
   local REV="$4"
 
-  echo "Deploying commit: $REV" >&2
+  log_info "Deploying commit: $REV" >&2
 
   # Deploy (atomic on remote)
   git archive "$REV" | ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "
@@ -295,7 +325,7 @@ deploy_repo_remotely() {
 
 install_nix_remotely() {
   local REMOTE_HOST="$1"
-  echo "Installing Nix (multi-user) on $REMOTE_HOST..."
+  log_info "Installing Nix (multi-user) on $REMOTE_HOST..."
   if ! ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "
     set -e
     # The multi-user install requires systemd (nix-daemon.service) and curl.
@@ -306,10 +336,10 @@ install_nix_remotely() {
     echo 'trusted-users = root' >> /etc/nix/nix.conf
     systemctl restart nix-daemon
   "; then
-      echo "Nix installation failed."
+      log_error "Nix installation failed."
       return 1
   fi
-  echo "Nix installed successfully."
+  log_ok "Nix installed successfully."
 }
 
 deploy_nix_packages() {
@@ -338,19 +368,19 @@ deploy_nix_packages() {
   "
 
   if ! nix eval ".#packages.x86_64-linux.default" &>/dev/null; then
-    echo "WARNING: No nix package for x86_64-linux in flake. Skipping nix package deployment."
+    log_warn "WARNING: No nix package for x86_64-linux in flake. Skipping nix package deployment."
     return 0
   fi
 
   local REMOTE_STORE_PATH
-  echo "Building packages locally..."
+  log_info "Building packages locally..."
   nix build
-  echo "Copying nix closure to remote..."
+  log_info "Copying nix closure to remote..."
   nix copy --to "ssh://root@$REMOTE_HOST" ./result || return 1
   REMOTE_STORE_PATH=$(readlink -f ./result)
   rm -f result
 
-  echo "Registering nix store root on remote..."
+  log_info "Registering nix store root on remote..."
   ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "
     /nix/var/nix/profiles/default/bin/nix-store --add-root $DEPLOY_NIX_GCROOT --realise $REMOTE_STORE_PATH
     ln -sfn '$REMOTE_STORE_PATH' '$DEPLOY_NIX_RESULT_DIR/result'
@@ -376,7 +406,7 @@ deploy_composer_dependencies() {
   # make the closure's `composer` findable by name: invoke it by absolute
   # path. PATH stays preserved so composer's own php subprocesses resolve to
   # the closure.
-  echo "Running composer install on remote host..."
+  log_info "Running composer install on remote host..."
       ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "
           export PATH='$DEPLOY_NIX_RESULT_DIR/result/bin':\$PATH
           cd '$REMOTE_TARGET_DIR' && sudo --preserve-env=PATH -u '$PROD_USER' -- '$DEPLOY_NIX_RESULT_DIR/result/bin/composer' install
@@ -388,7 +418,7 @@ ARGS=()
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --) shift; ARGS+=("$@"); break ;; # Stop parsing flags
-    -*) echo "Unknown option: $1"; exit 1 ;;
+    -*) log_error "Unknown option: $1"; exit 1 ;;
     *) ARGS+=("$1") ;;
   esac
   shift
@@ -410,7 +440,7 @@ main() {
   done < <(read_prod_roster)
 
   if [ "${#hosts[@]}" -eq 0 ]; then
-    echo "deploy: prod roster in etc/machines.ini is empty." >&2
+    log_error "deploy: prod roster in etc/machines.ini is empty." >&2
     exit 1
   fi
 
@@ -425,11 +455,11 @@ main() {
   # explicit "every host" spelling (it clears ARGS so the every-host branch
   # below runs); anything else is a single host.
   if [ "${#ARGS[@]}" -eq 0 ]; then
-    echo "deploy: no target defined — require 'all' or a host (short name or ZeroTier IP)" >&2
+    log_error "deploy: no target defined — require 'all' or a host (short name or ZeroTier IP)" >&2
     exit 1
   fi
   if [ "${#ARGS[@]}" -gt 1 ]; then
-    echo "deploy: at most one target may be given (got: ${ARGS[*]})" >&2
+    log_error "deploy: at most one target may be given (got: ${ARGS[*]})" >&2
     exit 1
   fi
   if [ "${ARGS[0]}" = "all" ]; then
@@ -451,7 +481,7 @@ main() {
         return 0
       fi
     done
-    echo "deploy: host '${ARGS[0]}' ($wanted) is not in the roster of etc/machines.ini." >&2
+    log_error "deploy: host '${ARGS[0]}' ($wanted) is not in the roster of etc/machines.ini." >&2
     exit 1
   fi
 
@@ -468,13 +498,13 @@ main() {
     rc=$?
     set -e
     if [ "$rc" -ne 0 ]; then
-      echo "deploy: deploy failed for host '${hosts[$i]}' (exit $rc); continuing with remaining hosts." >&2
+      log_error "deploy: deploy failed for host '${hosts[$i]}' (exit $rc); continuing with remaining hosts." >&2
       overall=1
     else
       ok=$((ok + 1))
     fi
   done
-  echo "deploy: $ok of $total host(s) deployed successfully." >&2
+  log_ok "deploy: $ok of $total host(s) deployed successfully." >&2
   return "$overall"
 }
 
@@ -491,7 +521,7 @@ deploy_to_host() {
   # CRON_FILE in etc/deploy.conf. The same file is deployed to every host, so
   # this also mirrors the remote guard in the server steps below.
   if grep -Rqs '#\[CronJob' src/ && [ -z "${CRON_FILE:-}" ]; then
-    echo "deploy: this repo declares #[CronJob] attributes but etc/deploy.conf sets no CRON_FILE." >&2
+    log_error "deploy: this repo declares #[CronJob] attributes but etc/deploy.conf sets no CRON_FILE." >&2
     echo "  Add CRON_FILE (and optionally CRON_USER) to etc/deploy.conf — see deploy.conf.template." >&2
     exit 1
   fi
@@ -503,12 +533,12 @@ deploy_to_host() {
   local REV=$(git rev-parse HEAD)
 
   if ! OUTPUT=$(deploy_repo_remotely $REMOTE_HOST $PROD_USER $REMOTE_TARGET_DIR $REV); then
-    echo "Failed to deploy repository."
+    log_error "Failed to deploy repository."
     exit 1
   fi
   read -r PREVIOUS_REV NIX_EXISTS REMOTE_ARCH <<< "$OUTPUT"
   if [ "$REMOTE_ARCH" != "x86_64" ] || [ "$(uname -m)" != "x86_64" ]; then
-    echo "ERROR: Both local ($(uname -m)) and remote ($REMOTE_ARCH) must be x86_64."
+    log_error "ERROR: Both local ($(uname -m)) and remote ($REMOTE_ARCH) must be x86_64."
     exit 1
   fi
   if [ "$NIX_EXISTS" != "true" ]; then
@@ -532,11 +562,11 @@ deploy_to_host() {
         fi
         _ship_files="$_ship_files$_f"
       else
-        echo "deploy: skipping absent private file etc/$_f (not shipped)" >&2
+        log_warn "deploy: skipping absent private file etc/$_f (not shipped)" >&2
       fi
     done
     if [ -n "$_ship_files" ]; then
-      echo "Shipping private files ($_ship_files) to $REMOTE_HOST..." >&2
+      log_info "Shipping private files ($_ship_files) to $REMOTE_HOST..." >&2
       tar -C etc -cf - $_ship_files | ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "
         set -e
         cd '$REMOTE_TARGET_DIR'
@@ -551,7 +581,7 @@ deploy_to_host() {
   # machine's deploy.conf environment, so the host needs no deploy.conf of its
   # own. A consumer that commits a real etc/deploy.conf still overrides it —
   # the host-side scripts source the file only when present.
-  echo "Checking the required deploy config on remote..." >&2
+  log_info "Checking the required deploy config on remote..." >&2
   ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "cd '$REMOTE_TARGET_DIR' && bash -s" <<EOF
 set -euo pipefail
 $DEPLOY_CONF_ENV
@@ -569,7 +599,7 @@ EOF
   # deploy.conf environment (or a committed etc/deploy.conf). Idempotent, so it
   # runs on every deploy. (Database instances are provisioned by `ema create`
   # at database-creation time, not here.)
-  echo "Running generic provisioning (vendor/bin/pf-provision.sh) on remote..." >&2
+  log_info "Running generic provisioning (vendor/bin/pf-provision.sh) on remote..." >&2
   ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "cd '$REMOTE_TARGET_DIR' && bash -s" <<EOF
 set -euo pipefail
 $DEPLOY_CONF_ENV
@@ -577,7 +607,7 @@ vendor/bin/pf-provision.sh
 EOF
   # Optional consumer-specific extras, run after the generic step.
   if [ -n "${DEPLOY_INIT_CMD:-}" ]; then
-    echo "Running consumer provisioning (DEPLOY_INIT_CMD) on remote..." >&2
+    log_info "Running consumer provisioning (DEPLOY_INIT_CMD) on remote..." >&2
     ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "cd '$REMOTE_TARGET_DIR' && bash -s" <<EOF
 set -euo pipefail
 $DEPLOY_CONF_ENV
@@ -590,7 +620,7 @@ EOF
   # runs on every host, scope-filtered by this host's own tag list (HOST_TAGS).
   # The steps run from the deployed repo root with the replayed deploy.conf
   # environment; the private etc/ files were shipped above.
-  echo "Running framework server steps (gen-env, db-check, cron install) on remote..." >&2
+  log_info "Running framework server steps (gen-env, db-check, cron install) on remote..." >&2
   ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "cd '$REMOTE_TARGET_DIR' && HOST_TAGS='$TAGLIST' bash -s" <<EOF
 set -euo pipefail
 $DEPLOY_CONF_ENV

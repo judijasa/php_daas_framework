@@ -102,6 +102,13 @@ deploy all    # every prod host in etc/machines.ini
 deploy <host> # a single prod host (must be in the roster)
 ```
 
+The log uses a minimal severity palette — red for fatal/errors, yellow for
+warnings, green for success, dim for routine progress — and a leading
+`ERROR:`/`WARNING:` label is set in bold while the message keeps normal
+weight. Styling is decoration only: every line keeps its textual prefix, and
+it is dropped when the line's destination is not a TTY or `NO_COLOR` is set,
+so piped or captured logs stay plain text.
+
 The fixed pipeline: swap the repo (as `root`), copy the nix closure,
 `composer install` (the archive wipes `vendor/`), ship the private files named
 in `DEPLOY_PRIVATE_FILES`, run `pf-provision.sh` (which installs the shared
