@@ -406,10 +406,15 @@ deploy_composer_dependencies() {
   # make the closure's `composer` findable by name: invoke it by absolute
   # path. PATH stays preserved so composer's own php subprocesses resolve to
   # the closure.
+  #
+  # `--no-dev`: the host runs no dev tooling (phpstan, git hooks, tests), and
+  # require-dev's `composer/composer` would install a `vendor/bin/composer`
+  # next to the closure's one — a second Composer, pinned by the lock instead
+  # of the flake. The closure's composer is the only resolver on the host.
   log_info "Running composer install on remote host..."
       ssh "${SSH_TIMEOUT_OPTS[@]}" "root@$REMOTE_HOST" "
           export PATH='$DEPLOY_NIX_RESULT_DIR/result/bin':\$PATH
-          cd '$REMOTE_TARGET_DIR' && sudo --preserve-env=PATH -u '$PROD_USER' -- '$DEPLOY_NIX_RESULT_DIR/result/bin/composer' install
+          cd '$REMOTE_TARGET_DIR' && sudo --preserve-env=PATH -u '$PROD_USER' -- '$DEPLOY_NIX_RESULT_DIR/result/bin/composer' install --no-dev
       "
 }
 

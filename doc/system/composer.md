@@ -85,6 +85,34 @@ Key fields:
   by `Utils\Plugin` in dev).
 - `repositories` — VCS source for `judijasa/ema`, which is not on Packagist.
 
+## One Composer, two environments
+
+`require-dev.composer/composer` is there for the plugin API implementation
+(`Utils\Plugin` implements five Composer interfaces, and PHPStan scans the
+source for them). The package also declares a `bin`, so a plain
+`composer install` additionally drops a full `composer` CLI into
+`vendor/bin` — a second resolver for the same `composer.lock`, pinned by the
+lock rather than by the flake.
+
+The flake's Composer (`flake.nix`'s `phpComposer`) is the only resolver:
+
+- dev — `bin/dev/pf-shell-enter.sh` takes the first executable `composer` on
+  `PATH` that does not live in the repo's `vendor/bin` or `bin`, and
+  re-prepends its directory ahead of both, so `composer` and the git hooks
+  that call it run the flake's binary even when `vendor/bin/composer` exists
+  or a parent shell already exported it.
+- prod — `bin/deploy` installs with `--no-dev`, so the host never receives
+  `vendor/composer/composer` or its bin; the closure's `composer` is the only
+  one there.
+
+`vendor/` is git-ignored and the host's `composer install` creates it, so the
+dev copy could never serve prod anyway: the direction is fixed.
+
+The remaining difference is analysis-only — PHPStan type-checks
+`src/Plugin.php` against the `require-dev` version while the host resolves with
+the flake's. Both satisfy `composer-plugin-api: ^2.0`, and analyzing against
+the newest source is the intended direction.
+
 ## The plugin
 
 `src/Plugin.php` (`Utils\Plugin`) implements Composer's `PluginInterface` and

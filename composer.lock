@@ -114,12 +114,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/judijasa/ema.git",
-                "reference": "0a424944c9b6dea42360dae8167215d29605d083"
+                "reference": "141f62563c0aa1705d0e6b3c91cb97fb4bb2bcd2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/judijasa/ema/zipball/0a424944c9b6dea42360dae8167215d29605d083",
-                "reference": "0a424944c9b6dea42360dae8167215d29605d083",
+                "url": "https://api.github.com/repos/judijasa/ema/zipball/141f62563c0aa1705d0e6b3c91cb97fb4bb2bcd2",
+                "reference": "141f62563c0aa1705d0e6b3c91cb97fb4bb2bcd2",
                 "shasum": ""
             },
             "require": {
@@ -148,7 +148,7 @@
                 "source": "https://github.com/judijasa/ema/tree/main",
                 "issues": "https://github.com/judijasa/ema/issues"
             },
-            "time": "2026-12-12T19:34:16+00:00"
+            "time": "2026-12-12T21:47:00+00:00"
         },
         {
             "name": "phpcasperjs/phpcasperjs",

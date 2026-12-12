@@ -110,7 +110,9 @@ it is dropped when the line's destination is not a TTY or `NO_COLOR` is set,
 so piped or captured logs stay plain text.
 
 The fixed pipeline: swap the repo (as `root`), copy the nix closure,
-`composer install` (the archive wipes `vendor/`), ship the private files named
+`composer install --no-dev` (the archive wipes `vendor/`; the host runs no dev
+tooling, and `--no-dev` keeps the closure's `composer` the only resolver
+there), ship the private files named
 in `DEPLOY_PRIVATE_FILES`, run `pf-provision.sh` (which installs the shared
 `mariadb@.service` unit) + the optional `DEPLOY_INIT_CMD`, then the built-in
 server steps:
