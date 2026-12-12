@@ -1,4 +1,4 @@
-CREATE OR REPLACE TABLE cursorseq (
+CREATE TABLE IF NOT EXISTS cursorseq (
     `key` VARCHAR(255),
     `value` BIGINT DEFAULT 0,
     `mod` TINYINT DEFAULT 0,
@@ -10,7 +10,7 @@ CREATE OR REPLACE TABLE cursorseq (
 
 /* MariaDB doesn't supports check constraints with inequalities between columns */
 DELIMITER //
-CREATE OR REPLACE TRIGGER chk_cursorseq_insert_mod
+CREATE TRIGGER chk_cursorseq_insert_mod
 BEFORE INSERT ON cursorseq
 FOR EACH ROW
 BEGIN
@@ -24,7 +24,7 @@ END; //
 DELIMITER ;
 
 DELIMITER //
-CREATE OR REPLACE TRIGGER chk_cursorseq_update_mod
+CREATE TRIGGER chk_cursorseq_update_mod
 BEFORE UPDATE ON cursorseq
 FOR EACH ROW
 BEGIN

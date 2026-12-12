@@ -42,6 +42,13 @@ consumer's own provisioning.
   instead takes `--from-snapshot <path>`: ema restores the shipped snapshot
   and attaches replication (no schema apply); see
   `doc/system/replica-bootstrap.md`.
+- `ema upgrade srv/<name>-<GUID>` — the single post-create schema verb: applies
+  new schema packages (guids absent from `ema_revision`) then pending `rev/`
+  revisions to an existing database, recording each guid in `ema_revision`;
+  recorded guids are skipped. Before applying, it verifies on two scratch
+  databases that the package-at-head schema equals the live database + pending
+  revisions and refuses on divergence (see "Schema packages and revisions"
+  below).
 - `ema values <db>` — print the same connectivity values for an existing
   database (recovery when the record is lost). Prod-side as well: no flag.
 - `ema mdb <db> < file.sql` — apply raw SQL over stdin as the section's
@@ -66,6 +73,29 @@ consumer's own provisioning.
 
 The old `ema init db <name>` / `ema init tables <root> <db>` verbs no longer
 exist.
+
+## Schema packages and revisions
+
+`ema upgrade` is the single post-create schema verb; `ema create` stays
+first-time provisioning only. Schema packages are **apply-once, tracked in
+`ema_revision`** (guid + name + applied_at): `upgrade` records a package's guid
+only after that package's own DDL succeeds, so a mid-way failure leaves it
+re-runnable.
+
+Two contracts follow from apply-once tracking:
+
+- `pkg/*/upgrade.sql` is plain `CREATE` — `IF NOT EXISTS` stays an optional,
+  non-destructive guard — never `CREATE OR REPLACE`. `OR REPLACE` drops the
+  existing object before recreating it, so re-running it against a live
+  database loses rows; plain `CREATE` fails loudly instead.
+- `rev/` is **DDL-only**: revisions carry schema changes
+  (`CREATE`/`ALTER`/`DROP`) only, never data migrations
+  (`INSERT`/`UPDATE`/`DELETE`).
+
+`ema upgrade` enforces a **consistency-diff gate**: before applying, it builds
+the desired schema (packages at head) and the actual schema (live database +
+pending revisions) on two scratch databases and refuses when they diverge, so
+a package/revision mismatch is caught before any live DDL runs.
 
 ## EMA_TARGET
 
