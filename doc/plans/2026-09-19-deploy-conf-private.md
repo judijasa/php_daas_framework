@@ -6,14 +6,14 @@ Repos: php_daas_framework (this repo, mechanism); consumers (data).
 ## Decision
 
 The framework stops treating `etc/deploy.conf` as a committed, project-static
-file. It becomes private data on the same footing as `reuter.ini`, because the
+file. It becomes private data on the same footing as `router.ini`, because the
 deploy flow *sources* it in several places — `pf-provision.sh`, the per-host
 server steps and `cron-manifest` on the host, and `fetch-private-data` itself —
 so the file must be delivered and injected before anything reads it instead of
 being shipped inside the repo.
 
 Delivery reuses the existing two-step private-config split unchanged:
-`deploy-private-config` ships `deploy.conf` + `reuter.ini` (whole, from the
+`deploy-private-config` ships `deploy.conf` + `router.ini` (whole, from the
 private repo's committed content) to the stable per-app dir on every `[prod]`
 host, and `pf-deploy.sh` runs `fetch-private-data` on the host right after the
 repo swap — now *before* `pf-provision.sh` and the server steps that source
@@ -30,8 +30,8 @@ the private repo has it.
 |---|---|---|
 | `etc/deploy.conf.template` | framework | documents both placements; placeholder values |
 | `etc/deploy.conf` | consumer | private data: injected, or committed for a project without private data |
-| `fetch-private-data` | framework | wires `deploy.conf` + `reuter.ini` (+ the dev-only files); `deploy.conf` is required unless the repo carries a committed copy |
-| `deploy-private-config` | framework | ships `deploy.conf` + `reuter.ini`; nothing else leaves the deploy machine |
+| `fetch-private-data` | framework | wires `deploy.conf` + `router.ini` (+ the dev-only files); `deploy.conf` is required unless the repo carries a committed copy |
+| `deploy-private-config` | framework | ships `deploy.conf` + `router.ini`; nothing else leaves the deploy machine |
 | `pf-deploy.sh` | framework | injects the private config after the repo swap, before provisioning and the server steps |
 
 ## Changes
@@ -44,7 +44,7 @@ the private repo has it.
       `DEPLOY_PRIVATE_CONFIG_DIR`, falling back to an already-injected
       `etc/deploy.conf`.
 - [x] `bin/deploy-private-config` — ships `deploy.conf` when the private repo
-      has it (`reuter.ini` stays the always-required file); a missing
+      has it (`router.ini` stays the always-required file); a missing
       `etc/deploy.conf` now points at the private channel instead of advising a
       committed copy.
 - [x] `bin/pf-deploy.sh` — new injection step right after the repo swap, with

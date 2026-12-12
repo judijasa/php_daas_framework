@@ -2,7 +2,7 @@
 
 How `deploy` pushes a consumer repo (or this repo, standalone) to a
 production server. The ema side — how each database gets its own MariaDB
-instance and how the manual `reuter.ini` is recorded — is in
+instance and how the manual `router.ini` is recorded — is in
 `doc/system/ema.md`; this document covers the deploy config, the host
 preparation, and the fixed pipeline.
 
@@ -34,7 +34,7 @@ The deployment target (consumer-owned; template at `etc/deploy.conf.template`).
 | `PROD_USER` | Unprivileged app user on the remote host. Short, deliberate name — not the repo name. Must exist before the first deploy. |
 | `DEPLOY_TARGET_DIR` | Remote repo location (e.g. `/srv/apps/<app>`). |
 | `DEPLOY_LOG_DIR` | Remote log dir (`deploy_version.log` lives here). |
-| `DEPLOY_REUTER_INI` | Path to the consumer's manual reuter.ini. `gen-env` writes it into `.env` as `REUTER_INI`; `db-check` reads it to verify reachability. |
+| `DEPLOY_ROUTER_INI` | Path to the consumer's manual router.ini. `gen-env` writes it into `.env` as `ROUTER_INI`; `db-check` reads it to verify reachability. |
 | `DEPLOY_SSL_DIR` | Optional directory holding the app's TLS client certificate (`client.crt` + `client.key`). `gen-env` writes it into `.env` as `SSL_DIR`. |
 | `DEPLOY_NIX_RESULT_DIR` | Remote nix result parent (e.g. `/usr/local/<app>`). |
 | `DEPLOY_NIX_GCROOT` | Remote nix gcroot (e.g. `/nix/var/nix/gcroots/<app>`). |
@@ -64,9 +64,9 @@ the consumer's dev-init); the remote `.env` is regenerated on every deploy by
 |---|---|
 | `REPO_PATH` | Repo root. `phprun` must be run from here (from cron it cds here automatically). |
 | `REPO_LOG` | Directory where per-script logs are appended. |
-| `REUTER_INI` | Path to the DB config ini consumed in prod by `Utils\Connectivity\Database` and by the `ema` CLI's prod-side verbs; falls back to `$PWD/etc/reuter.ini`. Prod-only: the dev `.env` carries no `REUTER_INI` — under `EMA_TARGET=sandbox` the app layer resolves its config itself, from `var/sandbox/<name>-<GUID>/reuter.ini`. |
+| `ROUTER_INI` | Path to the DB config ini consumed in prod by `Utils\Connectivity\Database` and by the `ema` CLI's prod-side verbs; falls back to `$PWD/etc/router.ini`. Prod-only: the dev `.env` carries no `ROUTER_INI` — under `EMA_TARGET=sandbox` the app layer resolves its config itself, from `var/sandbox/<name>-<GUID>/router.ini`. |
 | `SSL_DIR` | Optional directory holding the app's TLS client certificate (`client.crt` + `client.key`) for `REQUIRE X509` service accounts; written by `gen-env` from `DEPLOY_SSL_DIR`. Unset → plain TCP. See `doc/system/machine-certs.md`. |
-| `EMA_TARGET` | Binary mode flag. The app layer (`Database::connectTo`) dispatches on it for every connection it opens; the `ema` CLI consults it only for its dbname-addressed verb (`ema mdb <db>`) — `create`/`values` are prod by construction and the lifecycle verbs address instances by `var/sandbox/<name>-<GUID>` path. `sandbox` resolves the local `var/sandbox/<dbname>-<GUID>/reuter.ini` instance and connects as `root` over its socket; `prod` (also unset/empty) uses `REUTER_INI` plus the agent's service account over TCP. `gen-env` writes `prod`. |
+| `EMA_TARGET` | Binary mode flag. The app layer (`Database::connectTo`) dispatches on it for every connection it opens; the `ema` CLI consults it only for its dbname-addressed verb (`ema mdb <db>`) — `create`/`values` are prod by construction and the lifecycle verbs address instances by `var/sandbox/<name>-<GUID>` path. `sandbox` resolves the local `var/sandbox/<dbname>-<GUID>/router.ini` instance and connects as `root` over its socket; `prod` (also unset/empty) uses `ROUTER_INI` plus the agent's service account over TCP. `gen-env` writes `prod`. |
 
 ## Before the first deploy
 
@@ -123,13 +123,13 @@ skip the step, leaving the host without a runtime that every later step,
 `tmux-remote` and `gen-service-accounts` assume exists.
 
 1. **`gen-env`** — regenerate `.env` as a deterministic projection of
-   `etc/deploy.conf` (`REPO_PATH`/`REPO_LOG`/`REUTER_INI`/`EMA_TARGET=prod`;
-   `MYSQL_*`-free — the DB host's socket lives in the prod `reuter.ini`
+   `etc/deploy.conf` (`REPO_PATH`/`REPO_LOG`/`ROUTER_INI`/`EMA_TARGET=prod`;
+   `MYSQL_*`-free — the DB host's socket lives in the prod `router.ini`
    section). Fail-fast: a missing `deploy.conf` key, or a projected key lost
    from the output, aborts.
 2. **`db-check`** — warn-only connectivity verification: checks the host's own
    `mariadb@<db>` instances are up (unit active, socket pings, schema exists)
-   and TCP-connects each `reuter.ini` section's `SERVER:PORT`. Never repairs.
+   and TCP-connects each `router.ini` section's `SERVER:PORT`. Never repairs.
 3. **`cron-manifest`** — scan `src/` for functions carrying both `#[CronJob]`
    and `#[Agent]` and emit the scope-filtered crontab to `CRON_FILE`, then
    restart cron (on every host; `host`-scoped jobs run everywhere).

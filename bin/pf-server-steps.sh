@@ -25,7 +25,7 @@ export PATH="$DEPLOY_TARGET_DIR/vendor/bin:$DEPLOY_NIX_RESULT_DIR/result/bin:$PA
 echo "    Regenerating production .env..." >&2
 gen-env
 echo "    Verifying database connectivity (warn-only)..." >&2
-db-check --reuter-ini "$DEPLOY_REUTER_INI"
+db-check --router-ini "$DEPLOY_ROUTER_INI"
 
 # Cron install runs on every host, filtered by this host's own tag list
 # (HOST_TAGS, replayed by deploy): a job is emitted only when its scope

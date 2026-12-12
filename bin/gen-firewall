@@ -16,8 +16,8 @@ require_once __DIR__ . '/../src/host_resolver.php';
 // the host itself (its virtualization fingerprint) rather than from a
 // configured cloud endpoint. Every opened port is a literal in the
 // declaration — the baseline SSH is `$sshRule` (first among allows) and a
-// MariaDB prod-db port is a manual copy of the consumer's `reuter.ini`
-// `PORT`; gen-firewall reads no `reuter.ini`.
+// MariaDB prod-db port is a manual copy of the consumer's `router.ini`
+// `PORT`; gen-firewall reads no `router.ini`.
 // See doc/system/host-hardening.md for the full contract.
 //
 // Desired rule set (order-independent set union of a host's tags):

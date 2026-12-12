@@ -12,7 +12,7 @@ provisioning, and the read routing).
 ```bash
 # primary: enable binary logging (log_bin); install the MariaDB client + a
 #          version-matched MariaDB backup package
-# primary: record its [mariadb:<db>] section in etc/reuter.ini (from ema create, or ema values <db>)
+# primary: record its [mariadb:<db>] section in etc/router.ini (from ema create, or ema values <db>)
 
 # dev machine, repo root, with root SSH to both hosts
 bin/replica-bootstrap --primary <db> --replica-host <ip>
@@ -67,7 +67,7 @@ transport account or take the snapshot itself.
 
 `replica-bootstrap` runs from a dev machine with root SSH to both the primary
 and replica hosts (ZeroTier). It reads the primary's connectivity from the
-consumer's `etc/reuter.ini` section — `SERVER` (the primary host, also the
+consumer's `etc/router.ini` section — `SERVER` (the primary host, also the
 SSH target), `PORT` (the primary's TCP endpoint the replica connects back
 to) and `MYSQL_UNIX_PORT` (the instance's root/unix_socket). The replica's
 own section is not needed yet: its instance does not exist until it is
@@ -77,7 +77,7 @@ Invocation is the same script on either side of the package boundary; only the
 path differs — `bin/replica-bootstrap` in this repo, `vendor/bin/` in a
 consumer (the `bin` array installs it into the root's `vendor/bin`; see
 [composer.md](composer.md)). A consumer runs it **from its repo root**: the
-primary's section is read from `etc/reuter.ini` in the working directory.
+primary's section is read from `etc/router.ini` in the working directory.
 
 ```bash
 bin/replica-bootstrap --primary <db> --replica-host <zerotier-ip> \
@@ -85,14 +85,14 @@ bin/replica-bootstrap --primary <db> --replica-host <zerotier-ip> \
 ```
 
 A consumer substitutes `vendor/bin/replica-bootstrap` and passes its own
-primary name and replica IP. There is deliberately no `REUTER_INI` lookup and no
-`--reuter-ini` override: `REUTER_INI` is mode-scoped (a dev shell points it at a
+primary name and replica IP. There is deliberately no `ROUTER_INI` lookup and no
+`--router-ini` override: `ROUTER_INI` is mode-scoped (a dev shell points it at a
 sandbox ini that holds no prod section) while this CLI always targets prod
 connectivity, so the repo-root file is the only source.
 
 | Flag | Meaning |
 |---|---|
-| `--primary <db>` | primary database name (the `[mariadb:<db>]` `etc/reuter.ini` section). |
+| `--primary <db>` | primary database name (the `[mariadb:<db>]` `etc/router.ini` section). |
 | `--replica-host <ip>` | replica host ZeroTier IP — the `replication`@<ip> pin and the snapshot destination host. |
 | `--dest <dir>` | remote dir on the replica host the snapshot extracts into (default `/root/replica-snapshot-<db>`). |
 | `--dry-run` | print the commands without executing them. |
@@ -167,7 +167,7 @@ ships the `mariadb@.service` template unit.
 
 ## Workflow
 
-1. Record the primary's `[mariadb:<db>]` section in `etc/reuter.ini` (from `ema
+1. Record the primary's `[mariadb:<db>]` section in `etc/router.ini` (from `ema
    create` output, or `ema values <db>`).
 2. Run `bin/replica-bootstrap --primary <db> --replica-host <ip>` (in a
    consumer: `vendor/bin/replica-bootstrap …`) from a dev machine with root SSH

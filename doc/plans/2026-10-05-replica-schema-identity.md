@@ -37,7 +37,7 @@ section model.
       package's `dbname` is the primary's schema, so its grants target that
       schema while `gen-service-accounts <replica>` still locates
       `pkg/<replica>.roles-*`.
-- [x] `etc/reuter.ini.template` (3) — "the section header IS the database
+- [x] `etc/router.ini.template` (3) — "the section header IS the database
       name" becomes "the section header names the instance; `DBNAME` names the
       schema (default: the header)".
 - [x] `doc/system/ema.md` (124) — the `[mydb]` section sample and the

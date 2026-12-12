@@ -135,7 +135,7 @@ connects as `root` over the local unix socket and never applies TLS.
 
 Verification is opt-out, not opt-in: a consumer whose server certificate is
 self-signed (no CA yet) sets `SSL_VERIFY_SERVER_CERT=0` in that instance's
-`reuter.ini` section, which drops the `SSL_CA` and sets
+`router.ini` section, which drops the `SSL_CA` and sets
 `VERIFY_SERVER_CERT = false`. The default is the secure one — PHP 8.4's mysqlnd
 verifies the server by default once a client cert is presented, so the
 framework keeps that default rather than silently weakening it. Note that

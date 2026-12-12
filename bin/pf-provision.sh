@@ -11,7 +11,7 @@
 # The framework does NOT create databases or users: those are created by
 # `ema create` at database-creation time (one instance per database), and
 # the operator records the emitted connectivity in the consumer's manual
-# reuter.ini (see doc/system/ema.md). This script asserts the app user,
+# router.ini (see doc/system/ema.md). This script asserts the app user,
 # creates the permanent system dirs, and installs the framework-owned
 # `mariadb@.service` template unit (the static unit ema asserts before
 # provisioning any instance).

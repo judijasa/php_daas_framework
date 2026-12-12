@@ -46,7 +46,7 @@ verification (the client verifying the *server*) is out for v1 — see Open item
       set `MYSQL_ATTR_SSL_CERT`/`MYSQL_ATTR_SSL_KEY` from `<SSL_DIR>/client.crt`
       and `<SSL_DIR>/client.key` (prod/TCP path only).
 - [x] `bin/gen-env` — surface `DEPLOY_SSL_DIR` into `.env` as `SSL_DIR` (the
-      `REUTER_INI` precedent), optional (no hard-fail).
+      `ROUTER_INI` precedent), optional (no hard-fail).
 - [x] `bin/dev/init-local-env.sh` — source `etc/dev.conf` and relay the
       consumer-chosen dev values (`DBUSER`, `SSL_DIR`) into `.env`.
 - [x] `bin/gen-cert` — repurposed as the machine-cert CLI: bare `gen-cert`

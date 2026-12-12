@@ -20,7 +20,7 @@ provisioning script, are **consumer policy** and live in the consumer repo —
 not here. The framework only connects as a named account:
 `Utils\Connectivity\Database::connectAs($dbname, $account)` reads the generic
 `<ACCOUNT>_PASSWORD` key (uppercased account name + `_PASSWORD`) from the
-`[<dbname>]` reuter.ini section; the account name is supplied by the caller
+`[<dbname>]` router.ini section; the account name is supplied by the caller
 (`#[Agent(dbTarget, dbAccount)]`, wired through `phprun`).
 
 This supersedes the `ema apply <db> <sql>` surface assumed in
@@ -33,7 +33,7 @@ This supersedes the `ema apply <db> <sql>` surface assumed in
 |---|---|
 | ema (`ema sandbox` / `ema create`) | database + schema packages, topological order |
 | consumer (own provisioning script) | service accounts + grants; persists `<ACCOUNT>_PASSWORD` keys |
-| `gen-reuter` | prod `[<dbname>]` connectivity sections; preserves `*_PASSWORD` keys |
+| `gen-router` | prod `[<dbname>]` connectivity sections; preserves `*_PASSWORD` keys |
 
 The provisioning script and the account names are consumer-owned. (A
 `bin/gen-service-users` prototype was briefly drafted here, then removed —
@@ -46,7 +46,7 @@ account + grants creation belongs to the consumer repo, not this framework.)
 - [x] `src/Connectivity/Database.php` — replaced the three account-specific factories with one generic `connectAs($dbname, $account)`.
 - [x] `src/Agent.php` — added `dbAccount` (account name passed alongside `dbTarget`).
 - [x] `src/phprun.php` — injects via `Database::connectAs($dbTarget, $dbAccount)`; fails loudly when `dbTarget` is set without `dbAccount`.
-- [x] `bin/gen-reuter` — preserves `*_PASSWORD` keys generically instead of naming accounts.
+- [x] `bin/gen-router` — preserves `*_PASSWORD` keys generically instead of naming accounts.
 - [x] `src/scripts/demo/db_smoke.php` — `#[Agent(dbTarget, dbAccount)]` (demo uses a placeholder account name).
 - [x] `bin/gen-service-users` — **removed** (provisioning is consumer-owned).
 - [x] `composer.json` — **removed** `bin/gen-service-users` from the `bin` array.
@@ -54,7 +54,7 @@ account + grants creation belongs to the consumer repo, not this framework.)
 - [x] `bin/dev/init-local-env.sh` — `EMA_MODE=dev` → `EMA_TARGET=sandbox`.
 - [x] `srv/test-D0PR2OGMHXDSCAR3/default.php` — new `$db` + `$dependencies`.
 - [x] `srv/test-D0PR2OGMHXDSCAR3/upgrade.sql` — DDL-only, `{{dbname}}`/`{{charset}}`/`{{collation}}`.
-- [x] `etc/reuter.ini.template` — generic `<ACCOUNT>_PASSWORD` contract (no named accounts).
+- [x] `etc/router.ini.template` — generic `<ACCOUNT>_PASSWORD` contract (no named accounts).
 - [x] `etc/deploy.conf.template` — `ema create srv/<name>-<GUID>` comment.
 - [x] `README.md` — `ema sandbox`/`ema create`, `EMA_TARGET`, generic `Database::connectAs`.
 - [x] `doc/system/ema.md` — rewrite for the schema-only model + account-agnostic connectivity.
@@ -62,9 +62,9 @@ account + grants creation belongs to the consumer repo, not this framework.)
 ## Open items
 
 - Dev app-layer wiring: `init-local-env.sh` still writes
-  `REUTER_INI=$PWD/var/reuter.local.ini`, but `ema sandbox` now writes
-  `var/sandbox/<name>-<guid>/reuter.ini` (endpoint keys only, no passwords).
-  Pointing dev `REUTER_INI` at the sandbox file and applying the consumer's
+  `ROUTER_INI=$PWD/var/router.local.ini`, but `ema sandbox` now writes
+  `var/sandbox/<name>-<guid>/router.ini` (endpoint keys only, no passwords).
+  Pointing dev `ROUTER_INI` at the sandbox file and applying the consumer's
   service-user provisioning against it is the pending piece. **no** fix here
   yet — the per-instance path has no stable single default.
 - Account naming, the provisioning script, and password storage (sandbox vs

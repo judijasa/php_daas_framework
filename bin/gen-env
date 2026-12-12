@@ -8,14 +8,14 @@
 #
 #   REPO_PATH        := DEPLOY_TARGET_DIR
 #   REPO_LOG         := DEPLOY_LOG_DIR
-#   REUTER_INI       := DEPLOY_REUTER_INI
+#   ROUTER_INI       := DEPLOY_ROUTER_INI
 #   EMA_TARGET         := prod                        (constant)
 #   SSL_DIR          := DEPLOY_SSL_DIR                (optional — client cert dir)
 #
 # The .env is deliberately MYSQL_*-free: the app layer (Database.php) must
-# stay on TCP. REUTER_INI points at the consumer's manual reuter.ini (the
+# stay on TCP. ROUTER_INI points at the consumer's manual router.ini (the
 # [mariadb:<dbname>] sections recorded from `ema create` output) via the
-# DEPLOY_REUTER_INI deploy.conf key — it is no longer derived from a
+# DEPLOY_ROUTER_INI deploy.conf key — it is no longer derived from a
 # DEPLOY_DB_INSTANCE unit name. SSL_DIR (optional) names the directory holding
 # the app's TLS client certificate (client.crt + client.key) for REQUIRE X509
 # service accounts; when DEPLOY_SSL_DIR is unset, SSL_DIR is omitted and the
@@ -49,7 +49,7 @@ fi
 
 # Fail-fast: the projection below hard-requires these keys. A missing key
 # would silently fall back to the framework defaults at runtime.
-for _v in DEPLOY_TARGET_DIR DEPLOY_LOG_DIR DEPLOY_REUTER_INI; do
+for _v in DEPLOY_TARGET_DIR DEPLOY_LOG_DIR DEPLOY_ROUTER_INI; do
     if [ -z "${!_v:-}" ]; then
         echo "gen-env: required key $_v is missing from $DEPLOY_CONF" >&2
         exit 1
@@ -61,7 +61,7 @@ done
     printf '# Projection of the consumer-owned etc/deploy.conf; do not edit by hand.\n'
     printf 'export REPO_PATH=%s\n' "$DEPLOY_TARGET_DIR"
     printf 'export REPO_LOG=%s\n' "$DEPLOY_LOG_DIR"
-    printf 'export REUTER_INI=%s\n' "$DEPLOY_REUTER_INI"
+    printf 'export ROUTER_INI=%s\n' "$DEPLOY_ROUTER_INI"
     printf 'export EMA_TARGET=prod\n'
     if [ -n "${DEPLOY_SSL_DIR:-}" ]; then
         printf 'export SSL_DIR=%s\n' "$DEPLOY_SSL_DIR"
@@ -71,7 +71,7 @@ done
 # Fail-fast guard: every projected key must be present in the written file.
 # Catches partial/interrupted writes that would otherwise silently misroute
 # prod cron jobs to the framework defaults.
-for _k in REPO_PATH REPO_LOG REUTER_INI EMA_TARGET; do
+for _k in REPO_PATH REPO_LOG ROUTER_INI EMA_TARGET; do
     grep -qE "^export $_k=" "$ENV_FILE" || {
         echo "ERROR: $ENV_FILE is missing required key: $_k" >&2
         exit 1

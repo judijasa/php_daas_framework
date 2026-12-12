@@ -45,7 +45,7 @@ mirroring ema's reader change.
 - **`DBUSER` default location** — `$USER` stays a mechanism fallback (derived),
   documented in the default file rather than set by it.
 - **Deploy override list** — consumers list only files they still override in
-  `DEPLOY_PRIVATE_FILES`; `reuter.ini` remains a required private file.
+  `DEPLOY_PRIVATE_FILES`; `router.ini` remains a required private file.
 - **Tolerant private-file shipping** — `bin/pf-deploy.sh` still fails on an
   absent listed file; revisit only if a consumer lists an optional override that
-  may be absent (today they list `reuter.ini`).
+  may be absent (today they list `router.ini`).

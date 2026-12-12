@@ -13,17 +13,17 @@
 #      information_schema.SCHEMATA. App-only hosts have no such units, so
 #      this is a no-op there. The instance set is derived from the units
 #      alone — no roster read, so prod never touches machines.ini.
-#   2. Reachability check (every host): TCP-connect each reuter.ini section's
+#   2. Reachability check (every host): TCP-connect each router.ini section's
 #      SERVER:PORT, so an app-only host verifies it can reach every database
 #      it is configured to use.
 #
 # Database instances are provisioned by `ema create` (one instance per
 # database) and the operator records the emitted connectivity in the
-# consumer's manual reuter.ini — see doc/system/ema.md. This script only
+# consumer's manual router.ini — see doc/system/ema.md. This script only
 # checks the result.
 #
-# Usage: db-check [--reuter-ini <path>]
-#   --reuter-ini  reuter.ini to check (default: $REUTER_INI or etc/reuter.ini)
+# Usage: db-check [--router-ini <path>]
+#   --router-ini  router.ini to check (default: $ROUTER_INI or etc/router.ini)
 #
 # Exit code is always 0 (warn-only): deploy must not abort on a DB miss.
 
@@ -46,11 +46,11 @@ _schema_exists() {
     [[ -n "$("$client_bin" --socket="$socket" -u root -N -e "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$db'" 2>/dev/null)" ]]
 }
 
-# The schema served by instance <section>: its reuter.ini [mariadb:<section>]
+# The schema served by instance <section>: its router.ini [mariadb:<section>]
 # DBNAME (the header is mariadb:<instance>, DBNAME the schema it serves).
 # Empty when the file/section/key is absent — the caller falls back to the
 # instance name (a primary whose name is also its schema).
-_reuter_dbname() {
+_router_dbname() {
     local ini="$1" section="$2"
     [[ -f "$ini" ]] || return 0
     awk -F= -v sec="$section" '
@@ -71,11 +71,11 @@ _reuter_dbname() {
 }
 
 # --- argument parsing ------------------------------------------------------
-REUTER_INI_PATH="${REUTER_INI:-$PWD/etc/reuter.ini}"
+ROUTER_INI_PATH="${ROUTER_INI:-$PWD/etc/router.ini}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --reuter-ini)
-            REUTER_INI_PATH="${2:-}"; shift 2 ;;
+        --router-ini)
+            ROUTER_INI_PATH="${2:-}"; shift 2 ;;
         *)
             shift ;;
     esac
@@ -85,9 +85,9 @@ if ! command -v php >/dev/null 2>&1; then
     warn "php not found; cannot run reachability checks"
 fi
 
-# --- reachability check (every host): TCP-connect each reuter.ini section --
-if [[ ! -f "$REUTER_INI_PATH" ]]; then
-    warn "reuter.ini not found at $REUTER_INI_PATH (no reachability check)"
+# --- reachability check (every host): TCP-connect each router.ini section --
+if [[ ! -f "$ROUTER_INI_PATH" ]]; then
+    warn "router.ini not found at $ROUTER_INI_PATH (no reachability check)"
 elif ! command -v php >/dev/null 2>&1; then
     :
 else
@@ -98,7 +98,7 @@ else
             if ($sock === false) { exit(1); }
             fclose($sock);
         ' "$server" "$port" 2>/dev/null; then
-            warn "cannot reach database '$db' at $server:$port (reuter.ini section [mariadb:$db])"
+            warn "cannot reach database '$db' at $server:$port (router.ini section [mariadb:$db])"
         fi
     done < <(php -r '
         $ini = parse_ini_file($argv[1], true, INI_SCANNER_RAW);
@@ -108,7 +108,7 @@ else
             $db = str_starts_with($sec, "mariadb:") ? substr($sec, strlen("mariadb:")) : $sec;
             echo $db . "\t" . $keys["SERVER"] . "\t" . $keys["PORT"] . "\n";
         }
-    ' "$REUTER_INI_PATH")
+    ' "$ROUTER_INI_PATH")
 fi
 
 # --- instance check (every host): enumerate the host's own mariadb@* units --
@@ -134,7 +134,7 @@ for unit in $units; do
         warn "instance $unit does not answer ping on socket $socket"
         continue
     fi
-    schema="$(_reuter_dbname "$REUTER_INI_PATH" "$name")"
+    schema="$(_router_dbname "$ROUTER_INI_PATH" "$name")"
     schema="${schema:-$name}"
     if ! _schema_exists "$socket" "$schema"; then
         warn "schema '$schema' missing from instance $unit"

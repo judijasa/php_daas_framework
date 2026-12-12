@@ -37,7 +37,7 @@ verifies at restore.
 - [x] `README.md` — `bin/replica-bootstrap` in the Distribution list, pointing
       at the doc.
 - [x] `bin/db-check` — verified unchanged: it already iterates every
-      `db:<name>` tag and every `reuter.ini` section, so two `db:` names work
+      `db:<name>` tag and every `router.ini` section, so two `db:` names work
       with no change.
 
 ## Open items

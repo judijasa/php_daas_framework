@@ -37,7 +37,7 @@ consumer's own provisioning.
   the database + apply its dependencies. It is **create-only**: it refuses
   when the database already exists. On success it prints the `[mariadb:<dbname>]`
   connectivity values (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/dbname) to record in
-  the manual reuter.ini. `--dry-run` prints the SQL without applying. A
+  the manual router.ini. `--dry-run` prints the SQL without applying. A
   `type=replica` package (`type: 'replica'` + `replica_of: '<primary>'`)
   instead takes `--from-snapshot <path>`: ema restores the shipped snapshot
   and attaches replication (no schema apply); see
@@ -86,37 +86,37 @@ it narrowly:
 The values:
 
 - `sandbox` — per-instance sandbox: the app layer resolves a database name to
-  its `var/sandbox/<dbname>-<GUID>/reuter.ini` instance (exactly one match,
+  its `var/sandbox/<dbname>-<GUID>/router.ini` instance (exactly one match,
   otherwise an error naming the full `<name>-<GUID>` form), connecting as
   `root` over that instance's `MYSQL_UNIX_PORT` with an empty password — the
   same root/socket auth ema applies its DDL with. A sandbox has no
   credentials, so an agent's `dbAccount` is ignored; `ema mdb <db>`
   likewise connects as `root` over the sandbox instance;
-- `prod` — prod target via `$REUTER_INI` (fallback `etc/reuter.ini`), with the
+- `prod` — prod target via `$ROUTER_INI` (fallback `etc/router.ini`), with the
   app layer on the service-account path (`connectAs` over TCP) and
   `ema mdb <db>` connecting as `DBUSER`/`$USER`.
 
 Any other value is an error. The connection-file path stays a separate env
-var (`REUTER_INI`); `EMA_TARGET` only picks the mode. The old `EMA_MODE` is
+var (`ROUTER_INI`); `EMA_TARGET` only picks the mode. The old `EMA_MODE` is
 gone. `Database::connectTo` treats unset/empty as `prod` (the app layer's
 behavior before this flag existed), and ema's `_target()` uses the same
 default, so a missing flag never means different things on the two sides.
 
 Prod machines run `prod` mode **only because** the deploy chain writes
-`EMA_TARGET=prod` and `REUTER_INI=$DEPLOY_REUTER_INI` (the consumer's manual
-reuter.ini path) into the deployed `.env` (gen-env). ema never reads `.env`
+`EMA_TARGET=prod` and `ROUTER_INI=$DEPLOY_ROUTER_INI` (the consumer's manual
+router.ini path) into the deployed `.env` (gen-env). ema never reads `.env`
 itself, so the session that runs it must have those values in scope
 (e.g. `set -a; . .env`, or a `tmux-remote` shell — see
 `doc/system/tmux-remote.md`). The dev `.env` (init-local-env.sh) writes
-`EMA_TARGET=sandbox` and no `REUTER_INI`: `phprun` sources that `.env` before
+`EMA_TARGET=sandbox` and no `ROUTER_INI`: `phprun` sources that `.env` before
 running an agent, which is how the app layer picks up the mode — and the dev
 shell (`pf-shell-enter.sh`) sources it too, which is how `ema mdb <db>`
 picks the sandbox instance there. The lifecycle verbs need neither the flag
 nor the `.env`.
 
-## The reuter.ini contract
+## The router.ini contract
 
-`etc/reuter.ini` is **manual, consumer-owned** private data — there is no
+`etc/router.ini` is **manual, consumer-owned** private data — there is no
 generator anymore. `ema create` prints the `[mariadb:<instance>]` section and
 the operator records it (or `ema values <instance>` recovers a lost record);
 the consumer owns the file (it keeps it in its private config repo and places
@@ -149,15 +149,15 @@ account into the section (an absent or empty value means a passwordless account)
 Per-object grants live in the consumer's `pkg/<name>-<GUID>/upgrade.sql`,
 applied by ema.
 
-## reuter.ini is manual (no generator)
+## router.ini is manual (no generator)
 
-The prod `reuter.ini` is a **manually-maintained, consumer-owned** file: there
-is no `gen-reuter` and no `DEPLOY_DB_*` deploy config. The operator records
+The prod `router.ini` is a **manually-maintained, consumer-owned** file: there
+is no `gen-router` and no `DEPLOY_DB_*` deploy config. The operator records
 the `[mariadb:<dbname>]` section that `ema create` prints on success (or recovers it
 with `ema values <db>`), then commits/injects it as private data. A missing
 section on prod is a misconfiguration — `db-check` warns on it but does not
-repair. `gen-env` only projects the file's *path* (`DEPLOY_REUTER_INI`) into
-`.env` as `REUTER_INI`; the section contents are never generated.
+repair. `gen-env` only projects the file's *path* (`DEPLOY_ROUTER_INI`) into
+`.env` as `ROUTER_INI`; the section contents are never generated.
 
 ## Deploy chain
 
@@ -173,10 +173,10 @@ repair. `gen-env` only projects the file's *path* (`DEPLOY_REUTER_INI`) into
 - `deploy`'s built-in server steps (run after provisioning and
   `DEPLOY_INIT_CMD`, as root, on every host):
   1. `gen-env` → `.env` with `EMA_TARGET=prod` and
-     `REUTER_INI=$DEPLOY_REUTER_INI`;
+     `ROUTER_INI=$DEPLOY_ROUTER_INI`;
   2. `db-check` → warn-only verification (never repairs): enumerates the
      host's own `mariadb@*` units (unit active, socket pings, schema exists)
-     and TCP-checks each reuter.ini section;
+     and TCP-checks each router.ini section;
   3. on every host: `cron-manifest --host-tags <host's tokens>` → `CRON_FILE`,
      restart cron (scope-filtered; `host`-scoped jobs run everywhere).
 - `vendor/bin/pf-provision.sh` (`deploy`, root) asserts the `PROD_USER`
@@ -184,8 +184,8 @@ repair. `gen-env` only projects the file's *path* (`DEPLOY_REUTER_INI`) into
   `mariadb@.service` template unit. It never creates databases or users —
   instances are provisioned by `ema create` (which asserts the unit exists and
   starts `mariadb@<db>`).
-- Consumer repos git-ignore `/var/`, `/etc/reuter.ini`, `/etc/ema.conf`,
-  `/etc/machines.ini`, and `.env` (reuter.ini/ema.conf/machines.ini are
+- Consumer repos git-ignore `/var/`, `/etc/router.ini`, `/etc/ema.conf`,
+  `/etc/machines.ini`, and `.env` (router.ini/ema.conf/machines.ini are
   consumer-owned private data).
 
 ## Creating databases on prod
@@ -195,7 +195,7 @@ repair. `gen-env` only projects the file's *path* (`DEPLOY_REUTER_INI`) into
 framework-installed `mariadb@<db>` systemd unit), creates the database, applies
 its schema packages, then prints the `[mariadb:<dbname>]` connectivity values
 (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/dbname) for the operator to record in the
-manual reuter.ini. The unit is installed by deploy (`pf-provision.sh`), so run
+manual router.ini. The unit is installed by deploy (`pf-provision.sh`), so run
 a deploy before the first `ema create`. The session must be on the DB host with
 the deployed `.env` in scope — exactly the shell `tmux-remote` opens from the
 repo root (it `cd`s to `DEPLOY_TARGET_DIR`, sources `.env` under `set -a`, and
@@ -205,7 +205,7 @@ puts `vendor/bin` first on `PATH`; see `doc/system/tmux-remote.md`):
     ema create srv/<name>-<GUID>         # inside the session
 
 `ema create` refuses when the database already exists. After creation, record
-the printed section in the consumer's manual reuter.ini and provision the
+the printed section in the consumer's manual router.ini and provision the
 service accounts with the consumer's own provisioning step (run on the DB host
 as root over the socket), which is not shipped by this framework. `ema values
 <db>` prints the same section later if the record is lost.
@@ -216,7 +216,7 @@ its `ssl-ca` (an absolute path on the host) is written into that
 instance's `[mysqld]`, which is the server half of a consumer's `REQUIRE X509`
 service account — the app-layer client half is the framework's `SSL_DIR` wiring
 (see `doc/system/machine-certs.md`). The default is committed, so it rides with
-the swapped repo and needs no `DEPLOY_PRIVATE_FILES` entry — unlike `reuter.ini`,
+the swapped repo and needs no `DEPLOY_PRIVATE_FILES` entry — unlike `router.ini`,
 which remains private and must ship (see `doc/system/consumer-config.md`; the
 committed shape is `etc/ema.default.conf`).
 

@@ -13,7 +13,7 @@ declare(strict_types=1);
 // it connects as root for sandboxes and as DBUSER for prod, so gen-team-accounts
 // runs `ema mdb` with DBUSER=root to make the reconcile provision as
 // root. Run it as root on the DB host (root/unix_socket auth over the
-// MYSQL_UNIX_PORT socket from the manual reuter.ini section).
+// MYSQL_UNIX_PORT socket from the manual router.ini section).
 //
 // Reconcile shape, one account per member, any host:
 //   CREATE USER IF NOT EXISTS 'member'@'%' IDENTIFIED BY '<password>';

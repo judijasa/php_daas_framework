@@ -7,7 +7,7 @@ fail-open ordering. The framework owns the mechanism (`bin/gen-firewall`); the
 consumer owns the data (the declaration, the `etc/machines.ini`
 roster, and the ZeroTier range). Every opened port — including the baseline
 SSH (`$sshRule`) and the MariaDB prod-db ports — is a literal in the
-declaration; `gen-firewall` reads no `reuter.ini`. sshd hardening is out of
+declaration; `gen-firewall` reads no `router.ini`. sshd hardening is out of
 scope here — it stays a consumer-side manual pre-deployment step.
 
 ## Model
@@ -73,7 +73,7 @@ the public history:
   without `scope` is ZeroTier-scoped. Any rule that is not a valid
   `PORT/PROTO` is reported and ignored. A database host's `mariadb:<name>` tag is
   an ordinary tag here: its port is a literal (a manual copy of
-  `reuter.ini`'s `PORT`), since `gen-firewall` reads no `reuter.ini`.
+  `router.ini`'s `PORT`), since `gen-firewall` reads no `router.ini`.
 - The `gate => 'cloud'` condition is mechanism-owned, not declared: at
   reconcile time the CLI asks the target host whether it is virtualized
   (`systemd-detect-virt`, over the same `ssh root@<host>` it already uses) and
@@ -96,8 +96,8 @@ in `$tagRules` (an unmapped tag warns and adds no allow):
 - **`worker`** — no inbound rule: cron writes loopback/local.
 
 A database host's `mariadb:<name>` tag maps to an explicit rule carrying the
-database's own TCP port (a manual copy of `reuter.ini[name].PORT`, recorded
-from `ema create`); `gen-firewall` reads no `reuter.ini`:
+database's own TCP port (a manual copy of `router.ini[name].PORT`, recorded
+from `ema create`); `gen-firewall` reads no `router.ini`:
 
     'mariadb:mydb' => array('3306/tcp'),
 

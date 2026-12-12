@@ -20,7 +20,7 @@ project-static (paths, the app-user name, port numbers — no secrets, identical
 on every prod host), so it is public interface, not private data. Credentials
 (`<ACCOUNT>_PASSWORD` keys) never live in either repo: they are written by the
 consumer's service-user provisioning into the git-ignored, generated
-`etc/reuter.ini`.
+`etc/router.ini`.
 
 ## Config model
 
@@ -29,7 +29,7 @@ consumer's service-user provisioning into the git-ignored, generated
 | `etc/machines.ini` | no (template yes) | private repo, injected by `fetch-private-data` |
 | `etc/team.ini` | no (template yes) | private repo, injected by `fetch-private-data` |
 | `etc/deploy.conf` | yes | public (project-static, no secrets) |
-| `etc/reuter.ini` | no (generated) | `gen-reuter`; credentials from consumer provisioning |
+| `etc/router.ini` | no (generated) | `gen-router`; credentials from consumer provisioning |
 | `.private-source` | no (`.private-source.example` yes) | machine-specific pointer |
 | `.env` | no (generated) | `init-local-env.sh` (dev) / `gen-env` (prod) |
 
@@ -64,7 +64,7 @@ consumer's service-user provisioning into the git-ignored, generated
 - [x] `bin/pf-deploy.sh`: call `fetch-private-data` before the
       `etc/machines.ini` existence check.
 - [x] `bin/dev/init-local-env.sh`: call `fetch-private-data` before `DBUSER`
-      resolution and `gen-reuter`.
+      resolution and `gen-router`.
 - [x] `composer.json`: ship `bin/fetch-private-data` in the `bin` array.
 - [x] `etc/machines.ini.template`, `etc/team.ini.template`: point at the
       private-repo injection path.
@@ -77,7 +77,7 @@ consumer's service-user provisioning into the git-ignored, generated
 - Remote-side injection is out of scope: `fetch-private-data` materializes the
   private files on the deploy/dev machine only; the consumer's deploy wrapper
   remains responsible for making `machines.ini`/`team.ini` available on the
-  prod hosts (e.g. copying them alongside the deploy, or running `gen-reuter`
+  prod hosts (e.g. copying them alongside the deploy, or running `gen-router`
   locally). `git archive` never ships them — they are git-ignored.
 - `etc/deploy.conf` still carries `DEPLOY_DB_BIND` (the DB host's ZeroTier IP)
   when set — the one remaining operational value in the committed config.

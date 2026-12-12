@@ -7,7 +7,7 @@ Repos: php_daas_framework (this repo, mechanism). Consumer-side data and
 ## Decision
 
 Flip deploy ownership: the framework's `pf-deploy.sh` now runs the per-host
-runtime-env steps itself — `gen-env` + `gen-reuter` on **every** host, and
+runtime-env steps itself — `gen-env` + `gen-router` on **every** host, and
 the `cron-manifest` install on hosts carrying the bare `worker` tag —
 instead of leaving `.env` regeneration and cron installation to each
 consumer's deploy wrapper. `worker` becomes a framework built-in tag next to
@@ -27,11 +27,11 @@ Per-host order inside `deploy_to_host()` (after the optional consumer
 1. source the deployed `etc/deploy.conf`; put
    `$DEPLOY_TARGET_DIR/vendor/bin` (framework CLIs) and
    `$DEPLOY_NIX_RESULT_DIR/result/bin` (php + env binaries) on `PATH`;
-2. `mkdir -p /etc/<instance>` (fixes the latent gap where `gen-reuter`
+2. `mkdir -p /etc/<instance>` (fixes the latent gap where `gen-router`
    would fail on app-only hosts that lack the config dir);
 3. `gen-env` — regenerate the git-ignored `.env` (deterministic projection;
    the repo swap wiped the previous one);
-4. `gen-reuter /etc/<instance>/reuter.ini` — refresh the prod
+4. `gen-router /etc/<instance>/router.ini` — refresh the prod
    `[<dbname>]` connectivity sections (preserving `*_PASSWORD` keys);
 5. if the host's token list carries bare `worker`: fail loudly when
    `CRON_FILE` is unset, default `CRON_NIX_BIN` to
@@ -41,7 +41,7 @@ Per-host order inside `deploy_to_host()` (after the optional consumer
 
 Guarantees preserved: `.env` regeneration always precedes the cron install
 within the same run; the framework CLIs still own the *generation* surface
-(`#[CronJob]`/`#[Agent]`, `gen-env`, `gen-reuter`, `cron-manifest`). A local
+(`#[CronJob]`/`#[Agent]`, `gen-env`, `gen-router`, `cron-manifest`). A local
 fail-fast check mirrors the remote `CRON_FILE` guard before anything is
 shipped to a `worker` host. Nothing has been deployed to production yet, so
 no live-host migration is involved.
@@ -82,7 +82,7 @@ consumer's own dated plan doc.
   must coexist on a live host — ordering (config overlay vs. `pf-deploy`
   server steps) is documented per consumer and will be exercised on the
   first real host.
-- `gen-reuter` gracefully no-ops when no `db:` tokens are readable on the
+- `gen-router` gracefully no-ops when no `db:` tokens are readable on the
   host (e.g. before the private config lands): unchanged semantics, message
   only.
 - `CRON_NIX_BIN` default moved framework-side (`vendor/bin` + nix result

@@ -22,14 +22,14 @@ must not enter the public Git history:
 |---|---|---|
 | `etc/deploy.conf` | `etc/deploy.conf.template` | project deployment target (paths, the app-user name, cron target); deploy machine only — its values are replayed to hosts as env |
 | `etc/dev.conf` | `etc/dev.default.conf` (consumed default) + optional `etc/dev.conf` override | local dev values (the DB username, the TLS client-cert directory); dev machine only — sourced by `init-local-env.sh` and `gen-cert`, never shipped to a host |
-| `etc/reuter.ini` | `etc/reuter.ini.template` | per-database connectivity sections (recorded from `ema create`); needed on every prod host |
+| `etc/router.ini` | `etc/router.ini.template` | per-database connectivity sections (recorded from `ema create`); needed on every prod host |
 | `etc/ema.conf` | `etc/ema.default.conf` (consumed default) + optional `etc/ema.conf` override | host-level `ema` config — the `ssl-ca` the instance verifies client certs against; needed only on a host that provisions instances |
 | `etc/machines.ini` | `etc/machines.ini.template` | prod ZeroTier IPs + `tag[:name]` roster (dev/deploy machine only) |
 | `etc/team.ini` | `etc/team.ini.template` | member identities, hostnames, ZeroTier IPs (dev machine only) |
 | `etc/host-hardening.php` | `etc/host-hardening.php.template` | firewall reconcile declaration (`$zerotierRange`, `$tagRules`) for `gen-firewall` (dev/deploy machine only) |
 | `etc/hosts` | — (optional) | dev-only name→IP mapping for the consumer's `/etc/hosts` merge and its generated dev ssh aliases (`gen-ssh-config`) |
 
-`reuter.ini` is the only private file **every** prod host needs whatever its
+`router.ini` is the only private file **every** prod host needs whatever its
 role, so it is the only one a consumer's deploy pipeline always has to deliver —
 and it is delivered **whole** (no inner filtering, no section splicing).
 `ema.conf` is the second case, and a narrower one: only a host that provisions
@@ -57,12 +57,12 @@ templates: `init-local-env.sh` sources `etc/dev.default.conf` then the optional
 `etc/ema.default.conf` then the optional `etc/ema.conf` override. `.template`
 stays reserved for the copy-me files.
 
-The dev sandbox's per-instance `var/sandbox/<name>-<GUID>/reuter.ini` is read
+The dev sandbox's per-instance `var/sandbox/<name>-<GUID>/router.ini` is read
 by the app layer as well: under `EMA_TARGET=sandbox`, `Database::connectTo`
 resolves it by instance name (the schema it serves still comes from the
 section's `DBNAME`, defaulting to the bare instance name). It is generated, machine-local
 data (ema writes it; the consumer git-ignores it), not a private config file —
-which is why the dev `.env` carries no `REUTER_INI` and no credentials: the
+which is why the dev `.env` carries no `ROUTER_INI` and no credentials: the
 sandbox is reached as `root` over its own socket.
 
 ## The private repo
@@ -75,7 +75,7 @@ repository whose tracked files mirror the consumer's `etc/` operational data:
 ├── deploy.conf
 ├── dev.conf           (optional — override over etc/dev.default.conf)
 ├── machines.ini
-├── reuter.ini
+├── router.ini
 ├── ema.conf           (optional — override over etc/ema.default.conf: ssl-ca)
 ├── team.ini
 ├── hosts              (optional — dev-only hostname→IP mapping)
@@ -89,7 +89,7 @@ it where possible: private-repo access control does not eliminate the risks of
 credentials copied through clones, backups, CI, or developer machines (the
 service-account auth policy — passwords vs. certificates — is a deferred
 decision; see
-`doc/plans/2026-09-09-ema-prod-instance-at-create-manual-reuter.md`).
+`doc/plans/2026-09-09-ema-prod-instance-at-create-manual-router.md`).
 
 ## Private-file delivery
 
@@ -113,7 +113,7 @@ everything else. What the framework guarantees on the reading side:
   `etc/` and fail loudly when one is absent (`gen-ssh-config` takes
   `--hosts <path>` for a mapping kept elsewhere; `tmux-remote` needs the deploy
   machine's `etc/deploy.conf` for the remote-shell paths; `replica-bootstrap`
-  reads `etc/reuter.ini` from the working directory and takes no environment
+  reads `etc/router.ini` from the working directory and takes no environment
   override).
 - The DB-layer `ema` CLI (a framework dependency) reads the host-level
   `etc/ema.default.conf` (then the optional `etc/ema.conf` override) from the
@@ -130,7 +130,7 @@ the host **before** anything reads them. **`DEPLOY_PRIVATE_FILES`** (see
 the framework ships — tarred from the deploy machine's `etc/` and extracted
 into the freshly swapped `etc/` in one post-swap step, before anything sources
 them. The consumer materializes `etc/` first (its own dev-init/fetch step); for
-a host that only needs `reuter.ini`, that is the whole story. A host-wide value
+a host that only needs `router.ini`, that is the whole story. A host-wide value
 such as `ema.conf`'s `ssl-ca` does not need shipping at all when the consumer
 commits it as `etc/ema.default.conf` — the swap carries it along with the rest
 of the repo.

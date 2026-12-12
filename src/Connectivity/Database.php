@@ -20,25 +20,25 @@ class Database extends PDO
 
     private static function configPath(): string {
         // Production overrides the path explicitly (Apache SetEnv / nix-built phprun wrapper).
-        $override = getenv('REUTER_INI');
+        $override = getenv('ROUTER_INI');
         if ($override !== false && $override !== '') {
             return $override;
         }
         // CLI fallback: phprun runs from the consumer repo root, so the config
-        // lives at $PWD/etc/reuter.ini.
-        $cwdConfig = getcwd() . '/etc/reuter.ini';
+        // lives at $PWD/etc/router.ini.
+        $cwdConfig = getcwd() . '/etc/router.ini';
         if (file_exists($cwdConfig)) {
             return $cwdConfig;
         }
-        throw new \RuntimeException("reuter.ini not found. Set REUTER_INI or create etc/reuter.ini in the repo root.");
+        throw new \RuntimeException("router.ini not found. Set ROUTER_INI or create etc/router.ini in the repo root.");
     }
 
     // Resolve the config file of a dev sandbox instance from the database name
     // alone (mirrors ema's _resolve_instance): exactly one
-    // var/sandbox/<dbname>-*/reuter.ini must exist. Instances are named
+    // var/sandbox/<dbname>-*/router.ini must exist. Instances are named
     // <name>-<GUID>, so ambiguity is answered with the full form.
     public static function sandboxConfigPath(string $dbname): string {
-        $matches = glob(getcwd() . '/' . self::SANDBOX_DIR . "/{$dbname}-*/reuter.ini") ?: [];
+        $matches = glob(getcwd() . '/' . self::SANDBOX_DIR . "/{$dbname}-*/router.ini") ?: [];
         if (count($matches) > 1) {
             throw new \RuntimeException("Multiple sandboxes match '$dbname' (use a full <name>-<GUID>).");
         }
@@ -88,7 +88,7 @@ class Database extends PDO
         ];
     }
 
-    // reuter.ini values are strings. Absent/empty -> the secure default
+    // router.ini values are strings. Absent/empty -> the secure default
     // (verify the server); '0'/'false'/'no'/'off' (case-insensitive) -> OFF;
     // anything else -> ON.
     private static function serverVerification(?string $raw): bool {

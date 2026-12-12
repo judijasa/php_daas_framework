@@ -50,7 +50,7 @@ with `EMA_TARGET=sandbox` to hit the `test` sandbox:
    ```
 
 The ema integration —
-sandboxes, per-database instances, and the manual `reuter.ini` — is in
+sandboxes, per-database instances, and the manual `router.ini` — is in
 [doc/system/ema.md](doc/system/ema.md).
 
 ## Deploy

@@ -53,7 +53,7 @@ behaviour, and the account model.
     etc/team.ini      ┐
     etc/machines.ini  ┤ plan     (roster never leaves this machine)
     srv/*.roles-*     ┘
-    etc/reuter.ini    ─┐
+    etc/router.ini    ─┐
                        ├ transport ──► tcp $SERVER:$PORT as $DBUSER
     live state  ◄──────┘                 (passwordless, host-pinned)
 

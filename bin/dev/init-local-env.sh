@@ -11,9 +11,9 @@
 #
 # The dev MariaDB instance is NOT initialized or started here: ema owns the
 # per-instance sandbox lifecycle (`ema sandbox` / `ema start` / `ema stop`),
-# so no MYSQL_* paths are written to .env anymore — and no REUTER_INI either:
+# so no MYSQL_* paths are written to .env anymore — and no ROUTER_INI either:
 # under EMA_TARGET=sandbox the app layer resolves its config itself, from
-# var/sandbox/<name>-<GUID>/reuter.ini in the working directory.
+# var/sandbox/<name>-<GUID>/router.ini in the working directory.
 #
 # Config resolution (two layers, merged): the committed etc/dev.default.conf
 # (tracked, read as a fallback so a plain checkout works) is sourced first,

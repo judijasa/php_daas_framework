@@ -128,7 +128,7 @@ without its matching end tag aborts instead of truncating the file.
 - The address field is not validated: whatever the first field holds is
   written as `HostName` verbatim, so a placeholder such as `10.147.x.10`
   reaches the drop-in and fails at `ssh` time, not at generation time.
-- Prod is untouched: `reuter.ini` keeps direct IPs, and nothing generated here
+- Prod is untouched: `router.ini` keeps direct IPs, and nothing generated here
   is deployed to a host.
 - The same tagged-region + atomic-rename drop-in idiom backs `gen-cert`, which
   writes the `~/.my.cnf.d/<app>.cnf` client-SSL drop-in (see

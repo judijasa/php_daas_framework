@@ -6,7 +6,7 @@ Repos: php_daas_framework
 ## Decision
 
 Stop owning the private-config lifecycle. Source `etc/deploy.conf` and
-`etc/reuter.ini` as plain files and fail clearly when one is missing; never
+`etc/router.ini` as plain files and fail clearly when one is missing; never
 fetch, ship, symlink or warn about them — that pipeline is a consumer concern.
 This reverses the 2026-09-19 "deploy.conf as private data" mechanism while
 keeping the data move: real config lives in the consumer's private repo; the
@@ -30,7 +30,7 @@ locally; `fetch-private-data` + `deploy-private-config` are deleted.
       both from `composer.json` `bin`.
 - [x] `bin/pf-provision.sh`, `bin/gen-env`, `bin/cron-manifest`, `bin/db-check`
       — comment-only reword (they already source real files).
-- [x] `etc/deploy.conf.template`, `etc/reuter.ini.template`, `README.md`,
+- [x] `etc/deploy.conf.template`, `etc/router.ini.template`, `README.md`,
       `doc/system/private-config.md` — reword: framework sources real `etc/`
       files; fetch/ship/inject is a consumer concern.
 

@@ -66,9 +66,9 @@ host-pinning; password-based auth; `unix_socket` / Kerberos auth.
 |---|---|---|---|
 | `etc/team.ini` | no (`.template` yes) | no (identity + cert subject) | dev (`init-local-env.sh` → DBUSER), prod DB host (`gen-grants` → accounts) |
 | `etc/team-ca.crt` | yes | no (public CA cert) | prod DB host (`ssl-ca`), members (optional `--ssl-ca`) |
-| `etc/machines.ini` | no (`.template` yes) | no | dev + prod (`pf-deploy.sh`, `gen-reuter`, `pf-roster`) — `[prod]` only after this |
+| `etc/machines.ini` | no (`.template` yes) | no | dev + prod (`pf-deploy.sh`, `gen-router`, `pf-roster`) — `[prod]` only after this |
 | `srv/roles-<guid>/`, `srv/<name>.roles-<guid>/` | yes | no | prod DB host (`gen-grants` → roles + grants) |
-| `etc/reuter.ini` | no (generated) | yes (ADMIN/READER_PASSWORD) | app layer + `ema` (unchanged) |
+| `etc/router.ini` | no (generated) | yes (ADMIN/READER_PASSWORD) | app layer + `ema` (unchanged) |
 
 `etc/team.ini` shape (section = DB username; `subject` = that member's client
 certificate subject DN, passed verbatim to `REQUIRE SUBJECT`; the CN is

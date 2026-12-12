@@ -22,9 +22,9 @@ database can serve the website against the database host.
   (per project).
 - A database host listens on TCP (`DEPLOY_DB_PORT`), bound to the ZeroTier
   interface, so app-only servers and dev machines reach it over ZeroTier.
-  `etc/reuter.ini` carries one section per database — `[<dbname>]` (prod,
+  `etc/router.ini` carries one section per database — `[<dbname>]` (prod,
   `SERVER` = the hosting server's ZeroTier IP) and `[local:<dbname>]` /
-  `[local]` (dev sandbox) — refreshed by `gen-reuter` for the prod sections.
+  `[local]` (dev sandbox) — refreshed by `gen-router` for the prod sections.
 - dev → prod (DB + SSH) is the primary path; prod → prod DB is required;
   dev → dev and prod → prod SSH are out of scope (low priority).
 
@@ -34,15 +34,15 @@ database can serve the website against the database host.
 |---|---|---|
 | `etc/machines.ini` | no (git-ignored; template committed) | `[dev]` hostname→dbuser, `[prod]` ZeroTier-IP→database-names roster |
 | `etc/deploy.conf` | yes | common deploy config for all prod hosts; `DEPLOY_DB_*` apply only on the DB host |
-| `.env` | no (generated) | runtime settings projected by `gen-env` from `etc/deploy.conf` (`REPO_PATH`/`REPO_LOG`/`REUTER_INI`/`EMA_TARGET=prod`; `MYSQL_*` only on the DB host) |
-| `etc/reuter.ini` | no (git-ignored) | connectivity contract; one `[<dbname>]` section per prod database refreshed by `gen-reuter`, plus `[local]`/`[local:<dbname>]` for dev |
+| `.env` | no (generated) | runtime settings projected by `gen-env` from `etc/deploy.conf` (`REPO_PATH`/`REPO_LOG`/`ROUTER_INI`/`EMA_TARGET=prod`; `MYSQL_*` only on the DB host) |
+| `etc/router.ini` | no (git-ignored) | connectivity contract; one `[<dbname>]` section per prod database refreshed by `gen-router`, plus `[local]`/`[local:<dbname>]` for dev |
 
 ## Changes
 
 ### Framework (`php_daas_framework`)
 
 - [x] `etc/machines.ini.template` (new; replaces `etc/dev-machines.ini.template`).
-- [x] `bin/gen-reuter` (new): writes one `[<dbname>]` section per prod
+- [x] `bin/gen-router` (new): writes one `[<dbname>]` section per prod
       database (SERVER/PORT/DBNAME) from `etc/machines.ini` +
       `etc/deploy.conf`, enforcing that each database is hosted by exactly one server,
       preserving credentials and the `[local]`/`[local:<dbname>]` dev
@@ -56,14 +56,14 @@ database can serve the website against the database host.
       `DEPLOY_DB_PORT` is mandatory on database hosts (TCP only; the
       socket-only mode was removed — the framework connects over TCP only).
 - [x] `bin/dev/init-local-env.sh`: reads `[dev]` from `etc/machines.ini`; calls
-      `gen-reuter` when available.
+      `gen-router` when available.
 - [x] `.gitignore`: `/etc/dev-machines.ini` → `/etc/machines.ini`.
-- [x] `flake.nix` + `composer.json`: ship `gen-reuter`.
+- [x] `flake.nix` + `composer.json`: ship `gen-router`.
 - [x] `etc/deploy.conf.template`, `README.md`: document the new model.
 
 ### ema (`../ema`)
 
-- [x] `ema` resolves reuter.ini sections by database name (`ema mariadb <db>`,
+- [x] `ema` resolves router.ini sections by database name (`ema mariadb <db>`,
       `ema init db <db>`, `EMA_TARGET=<db> ema init tables <root>`); local
       prefers `[local:<dbname>]` with `[local]` fallback. README/example
       updated. Still transport-agnostic (ZeroTier only appears as `SERVER`).
