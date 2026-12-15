@@ -114,12 +114,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/judijasa/ema.git",
-                "reference": "141f62563c0aa1705d0e6b3c91cb97fb4bb2bcd2"
+                "reference": "3488d4b538cc7537c4a4130fd03cbdd158461d39"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/judijasa/ema/zipball/141f62563c0aa1705d0e6b3c91cb97fb4bb2bcd2",
-                "reference": "141f62563c0aa1705d0e6b3c91cb97fb4bb2bcd2",
+                "url": "https://api.github.com/repos/judijasa/ema/zipball/3488d4b538cc7537c4a4130fd03cbdd158461d39",
+                "reference": "3488d4b538cc7537c4a4130fd03cbdd158461d39",
                 "shasum": ""
             },
             "require": {
@@ -148,7 +148,7 @@
                 "source": "https://github.com/judijasa/ema/tree/main",
                 "issues": "https://github.com/judijasa/ema/issues"
             },
-            "time": "2026-12-12T21:47:00+00:00"
+            "time": "2026-12-15T16:31:21+00:00"
         },
         {
             "name": "phpcasperjs/phpcasperjs",
@@ -2613,5 +2613,5 @@
         "composer-plugin-api": "^2.0"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

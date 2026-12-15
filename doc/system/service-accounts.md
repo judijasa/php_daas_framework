@@ -112,9 +112,9 @@ and with the deployed `vendor/bin` plus the nix result bin
 (`$DEPLOY_NIX_RESULT_DIR/result/bin`, see `doc/system/deploy.md`) on the remote
 `PATH`: a host has no `php` on `PATH` — the deploy delivers it as the nix result
 — and `ema`'s wrapper calls a bare `php`.
-On its own host that call takes ema's local path: the section's
-`MYSQL_UNIX_PORT` socket as root (unix_socket auth), exactly as in an on-host
-run.
+On its own host that call takes ema's local path: the instance's derived
+socket (`$EMA_PROD_BASE/<name>/mysql.sock`, resolved from the instance dir) as
+root (unix_socket auth), exactly as in an on-host run.
 
 The reconcile therefore carries no database identity of its own: no `DBUSER`, no
 password, no privileged account on the TCP port, and nothing to add to
@@ -137,9 +137,9 @@ written to stderr and a non-zero exit.
 - **The reconcile carries no database identity of its own** — it picks no
   `DBUSER` and holds no credentials: it reaches the host as `root` over `ssh` and
   runs the host's own `ema` there, so there is no privileged TCP account to
-  create, allow-list or rotate. `ema`'s own transport rules (the section's socket
-  as root on its host, `SERVER`/`PORT` as `DBUSER` elsewhere) are unchanged for
-  every other verb that calls it.
+  create, allow-list or rotate. `ema`'s own transport rules (the instance's
+  derived socket as root on its host, `SERVER`/`PORT` as `DBUSER` elsewhere)
+  are unchanged for every other verb that calls it.
 - **Direct-grant drift** — two statements, scoped to the managed database (never
   `*.*`): `REVOKE GRANT OPTION ON <db>.*`, then `REVOKE ALL PRIVILEGES ON
   <db>.*`. `ALL PRIVILEGES, GRANT OPTION` in one statement is not valid MariaDB

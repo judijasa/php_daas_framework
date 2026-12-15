@@ -67,7 +67,7 @@ emits transient SQL (never persisted):
 `-n/--dry-run` prints the SQL without applying it. Otherwise it applies the
 SQL as root through `ema mdb <db> < file.sql` (the reconcile provisions as
 root; run it as root on the DB host — root/unix_socket auth over the
-`MYSQL_UNIX_PORT` socket from the manual router.ini section). The SQL is
+instance's derived socket, `$EMA_PROD_BASE/<name>/mysql.sock`). The SQL is
 discarded after apply.
 
 Role definitions live in `pkg/` packages, alongside the schema packages: the

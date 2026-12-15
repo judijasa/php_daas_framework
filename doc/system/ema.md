@@ -6,7 +6,7 @@ connectivity and deploy model.
 
 ## What ema is
 
-`ema` is a Bash CLI that manages MariaDB databases from a repo's `pkg/`
+`ema` is a PHP CLI that manages MariaDB databases from a repo's `pkg/`
 (schema packages) and `srv/` (per-database packages `srv/<name>-<GUID>/`,
 each a `default.php` + `upgrade.sql` pair). It ships as its own Composer
 package (`judijasa/ema`), installed under `vendor/judijasa/ema` with
@@ -36,7 +36,7 @@ consumer's own provisioning.
   `EMA_TARGET`): provision the per-database instance (when absent) and create
   the database + apply its dependencies. It is **create-only**: it refuses
   when the database already exists. On success it prints the `[mariadb:<dbname>]`
-  connectivity values (`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/dbname) to record in
+  connectivity values (`SERVER`/`PORT`/`DBNAME`) to record in
   the manual router.ini. `--dry-run` prints the SQL without applying. A
   `type=replica` package (`type: 'replica'` + `replica_of: '<primary>'`)
   instead takes `--from-snapshot <path>`: ema restores the shipped snapshot
@@ -51,8 +51,11 @@ consumer's own provisioning.
   below).
 - `ema values <db>` — print the same connectivity values for an existing
   database (recovery when the record is lost). Prod-side as well: no flag.
-- `ema mdb <db> < file.sql` — apply raw SQL over stdin as the section's
-  client user. There is no `apply` verb (it is rejected). This is ema's only
+- `ema mdb <db> < file.sql` — apply raw SQL over stdin. On the DB host it
+  connects over the instance's derived socket
+  (`$EMA_PROD_BASE/<db>/mysql.sock`); anywhere else it uses the section's
+  `SERVER`/`PORT` over TCP as `DBUSER`. There is no `apply` verb (it is
+  rejected). This is ema's only
   **dbname-addressed** verb, so it is the only one that consults `EMA_TARGET`
   (see below).
 - `ema start|stop|restart|gc [<path>]` — sandbox-only lifecycle, addressed by
@@ -65,7 +68,8 @@ consumer's own provisioning.
   `ema sandbox <target>`.
 - `ema status` — the discovery surface: two labelled tables (sandbox
   instances, prod sections) with state, endpoint, age and the instance
-  **path** as the trailing column (for prod, `$EMA_PROD_BASE/<db>` — default
+  **path** as the trailing column (for prod, `$EMA_PROD_BASE/<db>` — base
+  from `EMA_PROD_BASE` else `etc/ema.conf` `prod-base`, default
   `/var/lib/mariadb/<db>` — when it exists on the host, `-` otherwise). Those
   printed paths are what the lifecycle verbs take.
 - `ema drop` is retired: deleting a prod database is a deliberate
@@ -124,7 +128,8 @@ The values:
   likewise connects as `root` over the sandbox instance;
 - `prod` — prod target via `$ROUTER_INI` (fallback `etc/router.ini`), with the
   app layer on the service-account path (`connectAs` over TCP) and
-  `ema mdb <db>` connecting as `DBUSER`/`$USER`.
+  `ema mdb <db>` connecting over the instance's derived socket on the DB host
+  (`DBUSER`/`$USER`) or over `SERVER`/`PORT` as `DBUSER` elsewhere.
 
 Any other value is an error. The connection-file path stays a separate env
 var (`ROUTER_INI`); `EMA_TARGET` only picks the mode. The old `EMA_MODE` is
@@ -160,14 +165,16 @@ instance name):
     PORT=3306
     DBNAME=mydb            ; the schema it serves (default: the bare instance name)
     <ACCOUNT>_PASSWORD=...
-    MYSQL_UNIX_PORT=/path/to/mysql.sock
 
-ema's connectivity is read from the section: it connects via
-`--socket=$MYSQL_UNIX_PORT` when the key is present, otherwise
-`-h $SERVER -P $PORT` (TCP). The `<ACCOUNT>_PASSWORD` keys are consumer-side:
-read by `Database::connectTo($dbname, $account)` on its prod path and written
-by the consumer's own service-user provisioning; ema itself does not read
-them.
+Prod sections are TCP-only and carry no socket key. ema's connectivity is read
+from the section: on the DB host `ema mdb <instance>` derives the instance's
+socket from the prod base dir (`$EMA_PROD_BASE/<instance>/mysql.sock`, default
+`/var/lib/mariadb/<instance>/mysql.sock`) and connects over it; anywhere else
+it uses `-h $SERVER -P $PORT` (TCP). Sandbox sections (written by `ema
+sandbox`) still carry `MYSQL_UNIX_PORT`, which is how the app layer's sandbox
+path reaches them. The `<ACCOUNT>_PASSWORD` keys are consumer-side: read by
+`Database::connectTo($dbname, $account)` on its prod path and written by the
+consumer's own service-user provisioning; ema itself does not read them.
 
 ## Service accounts are consumer policy
 
@@ -224,7 +231,7 @@ repair. `gen-env` only projects the file's *path* (`DEPLOY_ROUTER_INI`) into
 (datadir, `/etc/<db>/my.cnf`, auto-picked TCP port, started under the
 framework-installed `mariadb@<db>` systemd unit), creates the database, applies
 its schema packages, then prints the `[mariadb:<dbname>]` connectivity values
-(`SERVER`/`PORT`/`MYSQL_UNIX_PORT`/dbname) for the operator to record in the
+(`SERVER`/`PORT`/`DBNAME`) for the operator to record in the
 manual router.ini. The unit is installed by deploy (`pf-provision.sh`), so run
 a deploy before the first `ema create`. The session must be on the DB host with
 the deployed `.env` in scope — exactly the shell `tmux-remote` opens from the
@@ -245,7 +252,10 @@ reads when it provisions an instance (overridden by the optional `etc/ema.conf`)
 its `ssl-ca` (an absolute path on the host) is written into that
 instance's `[mysqld]`, which is the server half of a consumer's `REQUIRE X509`
 service account — the app-layer client half is the framework's `SSL_DIR` wiring
-(see `doc/system/machine-certs.md`). The default is committed, so it rides with
+(see `doc/system/machine-certs.md`). The same file carries the host-level
+`prod-base` (default `/var/lib/mariadb`), the base directory for every prod
+instance's datadir/socket/pid/log/binlog; `etc/ema.conf` or `EMA_PROD_BASE`
+overrides it. The default is committed, so it rides with
 the swapped repo and needs no `DEPLOY_PRIVATE_FILES` entry — unlike `router.ini`,
 which remains private and must ship (see `doc/system/consumer-config.md`; the
 committed shape is `etc/ema.default.conf`).
@@ -254,12 +264,13 @@ committed shape is `etc/ema.default.conf`).
 
 - The flag's reach is deliberately narrow: `EMA_TARGET` picks a side for
   **name-addressed** lookups only. The two namespaces are
-  `var/sandbox/<name>-<GUID>` for sandboxes and `$EMA_PROD_BASE/<db>` (default
+  `var/sandbox/<name>-<GUID>` for sandboxes and `$EMA_PROD_BASE/<db>` (base
+  from `EMA_PROD_BASE` else `etc/ema.conf` `prod-base`, default
   `/var/lib/mariadb/<db>`) for prod instances — the paths `ema status` prints
   and the lifecycle verbs take.
 - The sandbox path needs no consumer-side service-user provisioning: the app
   layer reaches an instance as `root` over its own socket, and the sandbox
   ini carries endpoint keys only (no passwords).
-- Prod `connectAs` keeps reading `MYSQL_UNIX_PORT` from `.env` rather than
-  from the section, so prod stays TCP-only; a socket-based prod transport is
-  not wired.
+- Prod `connectAs` stays TCP-only: it reads `SERVER`/`PORT` from the section
+  (and an optional `MYSQL_UNIX_PORT` from `.env`, never from the section,
+  which carries no socket key); a socket-based prod transport is not wired.

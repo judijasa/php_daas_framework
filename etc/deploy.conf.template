@@ -27,9 +27,10 @@
 #   EMA_TARGET     := prod (constant)
 #   SSL_DIR        := DEPLOY_SSL_DIR (optional — client cert dir)
 #
-# .env stays MYSQL_*-free: the socket lives in
-# the prod router.ini section (MYSQL_UNIX_PORT, recorded from `ema create`
-# output). The app layer stays TCP-only. SSL_DIR (optional) is the one
+# .env stays MYSQL_*-free. Prod router.ini sections carry no socket key
+# (SERVER/PORT/DBNAME only; `ema create` prints no socket) — ema derives the
+# instance socket on the DB host from the prod base dir. The app layer stays
+# TCP-only. SSL_DIR (optional) is the one
 # non-MYSQL transport key: the directory holding the app's TLS client
 # certificate for REQUIRE X509 service accounts (see
 # doc/system/machine-certs.md).
@@ -48,7 +49,7 @@ export DEPLOY_TARGET_DIR=/srv/apps/<app>
 export DEPLOY_LOG_DIR=/var/log/<app>
 
 # DEPLOY_ROUTER_INI: path to the consumer's manual router.ini — one
-# [mariadb:<dbname>] section per database (SERVER/PORT/MYSQL_UNIX_PORT plus the
+# [mariadb:<dbname>] section per database (SERVER/PORT/DBNAME plus the
 # consumer's <ACCOUNT>_PASSWORD keys), recorded from `ema create`'s output.
 # gen-env writes it into .env as ROUTER_INI; deploy's db-check reads it to
 # verify reachability. The file is the consumer's private data, and the repo

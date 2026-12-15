@@ -30,8 +30,9 @@ without `bin/replica-bootstrap`:
 #   ALTER USER 'replication'@'<ip>' IDENTIFIED BY '';
 #   GRANT REPLICATION SLAVE ON *.* TO 'replication'@'<ip>';
 
-# primary: take + prepare the snapshot (socket = the primary's MYSQL_UNIX_PORT)
-mariadb-backup --backup --target-dir=<dest> --user=root --socket=<MYSQL_UNIX_PORT>
+# primary: take + prepare the snapshot (socket = the primary instance's socket,
+#          from /etc/<primary>/my.cnf `socket =` or $EMA_PROD_BASE/<primary>/mysql.sock)
+mariadb-backup --backup --target-dir=<dest> --user=root --socket=<primary-socket>
 mariadb-backup --prepare --target-dir=<dest>
 
 # replica host
@@ -68,8 +69,10 @@ transport account or take the snapshot itself.
 `replica-bootstrap` runs from a dev machine with root SSH to both the primary
 and replica hosts (ZeroTier). It reads the primary's connectivity from the
 consumer's `etc/router.ini` section — `SERVER` (the primary host, also the
-SSH target), `PORT` (the primary's TCP endpoint the replica connects back
-to) and `MYSQL_UNIX_PORT` (the instance's root/unix_socket). The replica's
+SSH target) and `PORT` (the primary's TCP endpoint the replica connects back
+to). Prod sections carry no socket key: the primary's root socket is resolved
+on the primary host from its instance config (`/etc/<primary>/my.cnf`
+`socket =`, ema's `$EMA_PROD_BASE/<primary>/mysql.sock`). The replica's
 own section is not needed yet: its instance does not exist until it is
 provisioned.
 
@@ -98,8 +101,9 @@ connectivity, so the repo-root file is the only source.
 | `--dry-run` | print the commands without executing them. |
 
 The two address flags are deliberately asymmetric. `--primary` is a *name*: the
-`[mariadb:<db>]` section is looked up, and it supplies the host *and* the
-root/unix_socket. `--replica-host` is a literal *IP*, because the replica has
+`[mariadb:<db>]` section is looked up, and it supplies the host *and* the TCP
+port; the root/unix_socket is resolved on the primary host from the instance's
+own config. `--replica-host` is a literal *IP*, because the replica has
 no instance and no section yet — there is nothing to look up — and the value is
 used twice: as the `root@<ip>` SSH/scp target and as the `'replication'@'<ip>'`
 host pin, which must be the address the primary sees as the replica's client

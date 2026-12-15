@@ -21,12 +21,14 @@
 #
 # Config:
 #   etc/router.ini   [mariadb:<primary-db>] section — SERVER (the primary host, the
-#                    SSH target), PORT (the primary's TCP endpoint the replica
-#                    connects back to) and MYSQL_UNIX_PORT (the primary
-#                    instance's root/unix_socket). The replica's own section is not
-#                    needed yet: its instance is created later by
-#                    `ema create`. Read from the working directory (run
-#                    from the consumer's repo root).
+#                    SSH target) and PORT (the primary's TCP endpoint the replica
+#                    connects back to). Prod sections are TCP-only: the
+#                    primary's root socket is resolved on the primary host from
+#                    its instance config (/etc/<primary>/my.cnf `socket =` line,
+#                    ema's $EMA_PROD_BASE/<primary>/mysql.sock). The replica's
+#                    own section is not needed yet: its instance is created later
+#                    by `ema create`. Read from the working directory (run from
+#                    the consumer's repo root).
 #
 #   ROUTER_INI is deliberately not consulted: it is mode-scoped (a dev shell
 #   points it at a sandbox ini holding no prod section) while this CLI always
@@ -139,12 +141,10 @@ main() {
     [[ -n "$REPLICA_HOST" ]] || { usage >&2; return 1; }
     [[ -f "$ROUTER_INI_PATH" ]] || die "router.ini not found at $ROUTER_INI_PATH (run from the consumer's repo root; consumer-owned private data — see doc/system/consumer-config.md)"
 
-    local primary_host socket
+    local primary_host
     primary_host="$(router_value "$ROUTER_INI_PATH" "mariadb:$PRIMARY" "SERVER")"
-    socket="$(router_value "$ROUTER_INI_PATH" "mariadb:$PRIMARY" "MYSQL_UNIX_PORT")"
 
     [[ -n "$primary_host" ]] || die "[mariadb:$PRIMARY] has no SERVER in $ROUTER_INI_PATH"
-    [[ -n "$socket" ]] || die "[mariadb:$PRIMARY] has no MYSQL_UNIX_PORT in $ROUTER_INI_PATH (root/unix_socket auth is required)"
 
     local dest="${DEST:-/root/replica-snapshot-$PRIMARY}"
     local snapshot_tmp="/root/replica-bootstrap-$PRIMARY"
@@ -164,9 +164,9 @@ main() {
     # 1. Create the `replication` account, then take + prepare the snapshot on
     #    the primary (single SSH session; the values are passed as positional
     #    args to the remote `bash -s`).
-    run_remote "$primary_host" "$PRIMARY" "$REPLICA_HOST" "$socket" "$snapshot_tmp" "$tarball" <<'REMOTE'
+    run_remote "$primary_host" "$PRIMARY" "$REPLICA_HOST" "$snapshot_tmp" "$tarball" <<'REMOTE'
 set -euo pipefail
-primary=$1 replica_host=$2 socket=$3 snapshot_tmp=$4 tarball=$5
+primary=$1 replica_host=$2 snapshot_tmp=$3 tarball=$4
 
 # Host prerequisites, checked before anything is created or changed: the
 # client runs the account DDL, the backup tool produces the snapshot, and the
@@ -177,6 +177,14 @@ client="$(command -v mariadb || command -v mysql || true)"
 [ -n "$client" ] || { echo "replica-bootstrap: ERROR: no mariadb/mysql client on the primary — install the MariaDB client (fatal, nothing created or changed)" >&2; exit 1; }
 backup="$(command -v mariabackup || command -v mariadb-backup || true)"
 [ -n "$backup" ] || { echo "replica-bootstrap: ERROR: no mariabackup/mariadb-backup on the primary — install the MariaDB backup package (fatal, nothing created or changed)" >&2; exit 1; }
+
+# The primary's root socket: prod sections carry no socket key (ema derives
+# the instance socket from its base dir), so resolve it on this host from the
+# instance's own my.cnf.
+conf="/etc/$primary/my.cnf"
+[ -r "$conf" ] || { echo "replica-bootstrap: ERROR: $conf not found on the primary — is the instance provisioned? (fatal, nothing created or changed)" >&2; exit 1; }
+socket="$(awk -F= '/^[[:space:]]*socket[[:space:]]*=/ { gsub(/[[:space:]]/,"",$2); print $2; exit }' "$conf")"
+[ -n "$socket" ] || { echo "replica-bootstrap: ERROR: no socket= in $conf (fatal, nothing created or changed)" >&2; exit 1; }
 
 binlog_on="$("$client" --socket="$socket" -u root -N -e "SELECT @@log_bin")"
 [ "$binlog_on" = "1" ] || { echo "replica-bootstrap: ERROR: primary has binary logging disabled (log_bin) — enable log_bin on the primary (fatal, nothing created or changed)" >&2; exit 1; }
